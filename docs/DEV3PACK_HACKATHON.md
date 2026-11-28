@@ -47,7 +47,7 @@ PIR8 should only be submitted if all of these are true before the cutoff:
   outage: a stale `public/index.html` splash with a meta-refresh loop was
   shadowing `/` so the game never loaded. Deleted; `/` now serves the app.)
 - [x] One feature is demonstrably added after the hackathon start: the Byte-compatible practice-skirmish API (`POST /api/byte/start`, `GET /api/byte/state`, `POST /api/byte/action`, `/watch/[runId]`, `docs/BYTE_MANIFEST.md`), proven against production 2026-11-28 (see Byte gate item).
-- [x] The demo video is under 3 minutes and shows real gameplay: `/tmp/pir8-demo.mp4` (23.1s, 1280x720, 30fps, 693 frames, ~1.2MB) — onboarding → ship select (Snoop) → move → end turns, game live. Frames verified by inspection (start/mid/end). Upload artifact for the submission form; not committed to the repo by design.
+- [x] The demo video is under 3 minutes and shows real gameplay: `~/Documents/pir8-submission/pir8-demo.mp4` (23.1s, 1280x720, 30fps, 693 frames, ~1.2MB; working copy also at `/tmp/pir8-demo.mp4`) — onboarding → ship select (Snoop) → move → end turns, game live. Frames verified by inspection (start/mid/end). Upload artifact for the submission form; not committed to the repo by design.
 - [x] The README gives a judge a direct live URL, setup-free path, and program/verification details.
   See README “Try it in 30 seconds (no wallet)”.
 - [x] If Byte is claimed, the Byte-compatible API is deployed publicly and proven: start → state → action → completed plus `/watch/[runId]` embeds under `frame-ancestors https://app.bytearena.fun`. Manifest: `docs/BYTE_MANIFEST.md`.
