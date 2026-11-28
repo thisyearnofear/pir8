@@ -159,7 +159,10 @@ export default function EmptyStateView({
           <div className="flex flex-col gap-3 sm:flex-row">
             <button
               onClick={handleHeroPractice}
-              autoFocus
+              // NOTE: no autoFocus here. The autofocus attribute rendered by
+              // SSR but absent from the hydrated DOM trips React error #418
+              // (hydration mismatch) on every production load. The button is
+              // first in tab order, so keyboard users lose nothing.
               className="inline-flex min-h-[52px] items-center justify-center gap-3 rounded-[var(--p8-radius)] bg-[var(--p8-lamp)] px-5 py-3 text-sm font-black uppercase tracking-[0.16em] text-[#0b1418] shadow-[0_2px_8px_rgba(0,0,0,.45)] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--p8-vellum)]"
             >
               <Play size={18} fill="currentColor" strokeWidth={1.5} />

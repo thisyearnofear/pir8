@@ -42,7 +42,8 @@ const MARK_SVG =
 
 export const metadata: Metadata = {
   title: 'PIR8 — Private Naval Warfare',
-  description: 'Turn-based naval tactics where your moves stay yours. Fast battles, private moves, viral wins on Solana.',
+  description:
+    'Turn-based naval tactics where your moves stay yours. Fast battles, private moves, viral wins on Solana.',
   keywords: ['pir8', 'solana', 'gaming', 'pirates', 'blockchain', 'privacy', 'web3'],
   icons: {
     icon: MARK_SVG,
@@ -64,9 +65,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} ${mono.variable} ${fell.variable}`}>
       <head>
-        <meta name="theme-color" content="#0b1418" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <script
           dangerouslySetInnerHTML={{
             __html: `
