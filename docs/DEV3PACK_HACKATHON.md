@@ -60,6 +60,8 @@ PIR8 should only be submitted if all of these are true before the cutoff:
   while the serving instance is warm — no persistence layer behind it.
 - [ ] No mock transaction success paths are used in the demo.
 
+Edge-flakiness mitigation (shipped 2026-11-28): Netlify's edge answers ~2-10% of cold-cache document requests with its generic static 404 instead of routing to the Next.js handler (confirmed via forced-miss sampling + 404 header capture: no age/cache-status, text/plain 206-byte body). A service worker (`public/sw.js`, registered in `StartupDiagnostics`) now handles top-level navigations only: network-first, one retry on 404/network failure, then last-good cached shell, then a branded retry page. API/POSTs/assets pass through untouched. Verified on prod: SW registers and controls scope `/`, 12/12 forced-miss navigations render the game, Byte chain works through it.
+
 Known non-blocking wart (root-caused 2026-11-28, environmental, not app code):
 React error #418 fires in the console on production document loads. Proof chain:
 local `next dev`, local `next start` (prod build), and throttled-network runs are
