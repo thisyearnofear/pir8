@@ -9,6 +9,54 @@ const PRACTICE_GAME_STORAGE_KEY = "pir8_practice_game_v2";
 // with no AI tick scheduled, which reads as a frozen board.
 const AMBUSH_SCRIPTED_KEY = "pir8_ambush_scripted";
 
+// Round-2 playtest root-caused the silent Move/Attack/Claim no-ops to stale
+// saves: a resumed board whose map cells don't match the engine rejects every
+// action, and every rejection was swallowed without a toast. Saves that fail
+// validation are discarded for a fresh chart, loudly.
+let lastLoadInvalid = false;
+
+const KNOWN_CELL_TYPES = new Set([
+  "water", "island", "port", "treasure", "storm", "reef", "whirlpool",
+]);
+
+function isFiniteCoord(n: unknown): n is number {
+  return typeof n === "number" && Number.isFinite(n);
+}
+
+function isUsablePracticeSave(saved: any): boolean {
+  if (!isResumablePracticeGame(saved)) return false;
+  const size = saved.gameMap?.size;
+  const cells = saved.gameMap?.cells;
+  if (!isFiniteCoord(size) || size <= 0 || !Array.isArray(cells) || cells.length !== size) return false;
+  for (const row of cells) {
+    if (!Array.isArray(row) || row.length !== size) return false;
+    for (const cell of row) {
+      if (!cell || typeof cell.type !== "string" || !KNOWN_CELL_TYPES.has(cell.type)) return false;
+    }
+  }
+  for (const p of saved.players) {
+    if (!Array.isArray(p?.ships)) return false;
+    for (const s of p.ships) {
+      const pos = s?.position;
+      if (!pos || !isFiniteCoord(pos.x) || !isFiniteCoord(pos.y)) return false;
+      if (pos.x < 0 || pos.y < 0 || pos.x >= size || pos.y >= size) return false;
+    }
+  }
+  return true;
+}
+
+/** Engine rejections used to vanish without a trace. Now they toast. */
+function noticeFailure(set: any, get: any, message: string) {
+  set({ showMessage: message });
+  setTimeout(() => {
+    try {
+      if (get().showMessage === message) set({ showMessage: null });
+    } catch {
+      // Store torn down mid-timeout — nothing to clear.
+    }
+  }, 3500);
+}
+
 /**
  * Script the unmissable first-game ambush: park an enemy on a water cell
  * adjacent to the human's lead ship so every new captain gets a real
@@ -66,16 +114,17 @@ function isResumablePracticeGame(saved: any): boolean {
 }
 
 const loadSavedPracticeGame = () => {
-  if (typeof window === "undefined") return null;
-  try {
-    const saved = localStorage.getItem(PRACTICE_GAME_STORAGE_KEY);
-    if (!saved) return null;
-    const parsed = JSON.parse(saved);
-    if (!isResumablePracticeGame(parsed)) {
-      localStorage.removeItem(PRACTICE_GAME_STORAGE_KEY);
-      return null;
-    }
-    return parsed;
+  if (typeof window === "undefined") return null;    try {
+      const saved = localStorage.getItem(PRACTICE_GAME_STORAGE_KEY);
+      lastLoadInvalid = false;
+      if (!saved) return null;
+      const parsed = JSON.parse(saved);
+      if (!isUsablePracticeSave(parsed)) {
+        localStorage.removeItem(PRACTICE_GAME_STORAGE_KEY);
+        lastLoadInvalid = true;
+        return null;
+      }
+      return parsed;
   } catch (error) {
     console.error("Failed to load saved practice game:", error);
     try {
@@ -152,13 +201,18 @@ export const createPracticeSlice: StateCreator<
         });
       }
 
+      // A discarded stale save gets a loud fresh chart, never a silent resume.
+      const wasInvalid = lastLoadInvalid;
+      lastLoadInvalid = false;
       set({
         gameState: practiceGame,
         gameMode: "practice",
         selectedShipId: null,
         scannedCoordinates: initialScanned,
         scanChargesRemaining: 3,
-        showMessage: `⚔️ Practice mode started! Defeat ${difficulty} AI opponent!`,
+        showMessage: wasInvalid
+          ? `🗺️ Old chart was unreadable — fresh waters drawn. Defeat ${difficulty} AI opponent!`
+          : `⚔️ Practice mode started! Defeat ${difficulty} AI opponent!`,
       });
       setTimeout(() => set({ showMessage: null }), 3000);
       return true;
@@ -199,6 +253,7 @@ export const createPracticeSlice: StateCreator<
       setTimeout(() => get().processAITurn(), 1000);
       return true;
     }
+    noticeFailure(set, get, result.message || "That course is blocked — try a lit cell.");
     return false;
   },
 
@@ -241,6 +296,7 @@ export const createPracticeSlice: StateCreator<
       setTimeout(() => get().processAITurn(), 1000);
       return true;
     }
+    noticeFailure(set, get, result.message || "No enemy in range — sail closer to strike.");
     return false;
   },
 
@@ -248,12 +304,24 @@ export const createPracticeSlice: StateCreator<
     const { gameState } = get();
     if (!gameState) return false;
 
+    // The engine claims the territory under the ship: the coordinate is not
+    // optional. Sending the action without it failed every claim, silently.
+    const helm = gameState.players[gameState.currentPlayerIndex];
+    const claimer = helm?.ships?.find((s: any) => s.id === shipId);
+    if (!claimer) {
+      noticeFailure(set, get, "No ship selected to claim with.");
+      return false;
+    }
+
     const action: GameAction = {
       id: `practice_${Date.now()}`,
       gameId: gameState.gameId,
-      player: gameState.players[gameState.currentPlayerIndex]?.publicKey || "",
+      player: helm?.publicKey || "",
       type: "claim_territory",
-      data: { shipId },
+      data: {
+        shipId,
+        toCoordinate: PirateGameManager.coordinateToString(claimer.position),
+      },
       timestamp: Date.now(),
     };
 
@@ -266,6 +334,7 @@ export const createPracticeSlice: StateCreator<
       setTimeout(() => get().processAITurn(), 1000);
       return true;
     }
+    noticeFailure(set, get, result.message || "Nothing to claim here — sail onto open territory.");
     return false;
   },
 

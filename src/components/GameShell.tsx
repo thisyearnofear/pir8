@@ -222,6 +222,19 @@ export default function GameShell() {
     handleStartPractice("pirate");
   }, [handleStartPractice]);
 
+  // First-visit front door: one click straight into a pirate-vs-captain
+  // duel at modal-default settings — no picker, no setup.
+  const handleInstantWatch = useCallback(() => {
+    handleStartAIBattle("pirate", "captain", 1);
+  }, [handleStartAIBattle]);
+
+  // Observer conversion: from the AI demo straight to the helm. Exiting
+  // clears the demo game, then instant practice deals a fresh board.
+  const handleTakeHelm = useCallback(() => {
+    exitPracticeMode();
+    handleStartPractice("pirate");
+  }, [exitPracticeMode, handleStartPractice]);
+
   useIncomingChallenge({
     handledIncomingChallenge,
     publicKey,
@@ -459,12 +472,45 @@ export default function GameShell() {
     handleCollectResources,
   ]);
 
-  const handleShipClick = useCallback((ship: Ship) => {
+  const handleShipClick = useCallback(async (ship: Ship) => {
     const playerKey = getCurrentPlayerKey;
     if (!playerKey || !isMyTurn(playerKey)) return;
 
     if (isPracticeMode) {
-      if (ship.id.startsWith("AI_")) return;
+      // Tapping an enemy is an attack order, not a selection: route it at
+      // the tapped ship so a click in ambush range always lands a blow.
+      // Round-2 playtest: these taps evaporated without a word.
+      if (ship.id.startsWith("AI_")) {
+        const humanPlayer = gameState?.players.find(
+          (p: any) => !p.publicKey.startsWith("AI_"),
+        );
+        const attacker =
+          (selectedShipId
+            ? humanPlayer?.ships?.find((s: any) => s.id === selectedShipId)
+            : undefined) ||
+          humanPlayer?.ships?.find((s: any) => s.health > 0);
+        if (!attacker) {
+          handleGameEvent(
+            "Select one of your ships first, then tap an enemy to strike.",
+          );
+          return;
+        }
+        const range = GameBalance.SHIP_BALANCE[attacker.type].range;
+        const dist = Math.sqrt(
+          Math.pow(ship.position.x - attacker.position.x, 2) +
+            Math.pow(ship.position.y - attacker.position.y, 2),
+        );
+        if (dist > range * 1.5) {
+          handleGameEvent("Out of range — sail closer to strike.");
+          return;
+        }
+        const success = await handlePracticeAttack(attacker.id, ship.id);
+        if (success) {
+          handleGameEvent("⚔️ Attack launched!");
+        }
+        // Engine rejections toast their reason from the slice.
+        return;
+      }
       selectShip(ship.id);
       setShipActionModalShip(ship);
       return;
@@ -475,7 +521,7 @@ export default function GameShell() {
 
     selectShip(ship.id);
     setShipActionModalShip(ship);
-  }, [getCurrentPlayerKey, isMyTurn, isPracticeMode, selectShip, publicKey]);
+  }, [getCurrentPlayerKey, isMyTurn, isPracticeMode, selectShip, publicKey, gameState, selectedShipId, handlePracticeAttack, handleGameEvent]);
 
   return (
     <ErrorBoundary>
@@ -547,6 +593,7 @@ export default function GameShell() {
           gameState={gameState}
           isAIvsAIMode={isAIvsAIMode}
           currentReasoning={currentAIReasoning}
+          onTakeHelm={handleTakeHelm}
         />
       )}
 
@@ -558,7 +605,7 @@ export default function GameShell() {
           onUpgrade={() => {
             exitPracticeMode();
             handleGameEvent(
-              "Connect your wallet to play on-chain battles!",
+              "Connect your wallet for ranked battles!",
             );
           }}
         />
@@ -613,6 +660,7 @@ export default function GameShell() {
               onCreateGame={handleCreateGame}
               onSpectatorMode={openSpectatorMode}
               onAIBattle={openAIBattleModal}
+              onInstantWatch={handleInstantWatch}
             />
           )}
         </div>

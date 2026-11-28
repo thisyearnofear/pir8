@@ -26,13 +26,13 @@ const TUTORIAL_STEPS: TutorialStep[] = [
   {
     id: 1,
     title: "Welcome, Captain!",
-    description: "Three moves to learn: sail, strike, and spring the ambush. Thirty seconds, then the seas are yours.",
+    description: "Three bars up top decide everything: Territory, Supremacy, Riches. Fill any one of them and the sea is yours. Thirty seconds, then sail.",
     skipable: true,
   },
   {
     id: 2,
     title: "Sail & Strike",
-    description: "Tap a ship to select it, tap an adjacent cell to move, tap an enemy to attack. The map is yours.",
+    description: "Tap a ship to select it, tap an adjacent cell to move, tap an enemy to attack. Every strike feeds your Supremacy bar.",
     action: 'select_ship',
     targetElement: 'ship',
     skipable: true,
@@ -40,7 +40,7 @@ const TUTORIAL_STEPS: TutorialStep[] = [
   {
     id: 3,
     title: "Spring the Ambush",
-    description: "Territories pay you every turn. Strike from fog, decide fast for bonus points, and End Turn before the trail goes cold.",
+    description: "Park on a glowing territory to claim it — watch your Territory bar jump — then End Turn. Territories pay you every turn.",
     action: 'end_turn',
     targetElement: 'end-turn-button',
     skipable: true,

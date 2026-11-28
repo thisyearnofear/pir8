@@ -287,6 +287,20 @@ export class PirateGameManager {
       };
     }
 
+    // Berths are single-occupancy: sailing onto an occupied cell used to
+    // stack ships silently (enemy taps routed to move). Tap the occupant to
+    // fight it instead.
+    const occupant = gameState.players.flatMap((p) => p.ships).find(
+      (s) => s.health > 0 && s.position.x === toPosition.x && s.position.y === toPosition.y,
+    );
+    if (occupant) {
+      return {
+        updatedGameState: gameState,
+        success: false,
+        message: "That berth is occupied — tap the ship there to fight it.",
+      };
+    }
+
     // Apply weather modifier to movement
     const baseSpeed = ship.speed;
     const _modifiedSpeed = WeatherEngine.applyWeatherModifiers(

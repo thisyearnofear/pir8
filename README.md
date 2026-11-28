@@ -253,9 +253,12 @@ pnpm check-contract
 ## ⏱️ Try it in 30 seconds (no wallet)
 
 1. Open https://pir8app.netlify.app/ → step through or **SKIP LOGBOOK** (3 slides).
-2. **START PRIVATE SKIRMISH** → the in-game coach waits until the logbook is dismissed, then appears once (skippable).
-3. You are in a live practice game vs the house AI: move, attack, claim,
-   end turn. No wallet, no signature, nothing to install.
+2. First visit? **WATCH AN AMBUSH** starts a pirate-vs-captain AI duel
+   instantly — the demo is the tutorial. Hit **TAKE THE HELM** whenever
+   you're ready to play.
+3. In your first skirmish the coach names the three win paths (Territory,
+   Supremacy, Riches), then a hint points at the bars while you play your
+   first turn. No wallet, no signature, nothing to install.
 4. Machine players: `POST /api/byte/start` → play via `/api/byte/action` →
    spectate at `/watch/[runId]` (see `docs/BYTE_MANIFEST.md`).
 
@@ -266,7 +269,7 @@ pnpm check-contract
 - **Cabin design system:** all player-visible surfaces converted to the
   DESIGN.md instrument palette (no neon brand, no emoji iconography, Lucide
   via `src/components/ui/Icon.tsx`). `pnpm check-contract` enforces
-  **44 protected surfaces**; `neon-*` survives only as deprecated Tailwind
+  **45 protected surfaces**; `neon-*` survives only as deprecated Tailwind
   aliases into cabin channels.
 - **Test suite green:** 182 passed / 7 skipped / 0 failed (`tsc`, `eslint`
   clean). The on-chain Anchor suite skips gracefully without a validator.

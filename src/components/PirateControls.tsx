@@ -176,7 +176,7 @@ export default function PirateControls({
                   type="text"
                   value={gameIdInput}
                   onChange={(e) => setGameIdInput(e.target.value)}
-                  placeholder="Enter game id…"
+                  placeholder="Enter battle code…"
                   className="p8-input"
                   aria-label="Game id"
                 />
@@ -311,7 +311,7 @@ export default function PirateControls({
         </div>
 
         <div className="p8-instrument" style={{ padding: 'var(--p8-space-2)' }}>
-          <span className="p8-label">Share this game id</span>
+          <span className="p8-label">Share battle code</span>
           <div
             className="p8-value"
             style={{
@@ -327,7 +327,7 @@ export default function PirateControls({
           </div>
           <button onClick={handleCopyGameId} className="p8-btn" style={{ width: '100%', marginTop: 'var(--p8-space-1)' }}>
             <Icon name={copied ? 'check' : 'box'} size={13} />
-            {copied ? 'Copied' : 'Copy game id'}
+            {copied ? 'Copied' : 'Copy code'}
           </button>
         </div>
 

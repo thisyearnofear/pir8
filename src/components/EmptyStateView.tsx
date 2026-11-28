@@ -15,7 +15,9 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import dynamic from "next/dynamic";
+import { useState, useEffect } from "react";
 import CompetitivePlatform from "@/components/CompetitivePlatform";
+import { SAILED_STORAGE_KEY } from "@/hooks/usePracticeModeController";
 
 // Wallet-gated and web3-touching: only loads after a wallet connects.
 const LobbyBrowser = dynamic(() => import("@/components/LobbyBrowser"), {
@@ -30,6 +32,8 @@ interface EmptyStateViewProps {
   onCreateGame: () => void;
   onSpectatorMode: () => void;
   onAIBattle: () => void;
+  /** One-click watch: starts a pirate-vs-captain AI duel immediately. */
+  onInstantWatch?: () => void;
 }
 
 interface ActionCardProps {
@@ -134,8 +138,21 @@ export default function EmptyStateView({
   onCreateGame,
   onSpectatorMode,
   onAIBattle,
+  onInstantWatch,
 }: EmptyStateViewProps) {
   const handleHeroPractice = onInstantPractice || onPracticeMode;
+  const handleHeroWatch = onInstantWatch || onAIBattle;
+  // The front door is a duel, not a menu: first-time visitors lead with
+  // watching. Null renders the returning layout so SSR and first paint agree.
+  const [hasSailed, setHasSailed] = useState<boolean | null>(null);
+  useEffect(() => {
+    try {
+      setHasSailed(localStorage.getItem(SAILED_STORAGE_KEY) === "1");
+    } catch {
+      setHasSailed(false);
+    }
+  }, []);
+  const isFirstVisit = hasSailed === false;
   return (
     <main className="min-h-[620px] bg-[var(--p8-ink)] px-1 pb-10 pt-2">
       <section className="mx-auto grid max-w-7xl gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)] lg:items-center">
@@ -152,29 +169,50 @@ export default function EmptyStateView({
             <p className="mt-5 max-w-2xl text-base leading-7 text-[var(--p8-vellum-dim)] sm:text-lg">
               PIR8 is a short-form naval strategy game where privacy is the
               mechanic: hide intent, reveal threats, and turn one decisive
-              command into a shareable challenge.
+              command into a challenge worth sharing.
             </p>
           </div>
 
+          {/* NOTE: no autoFocus anywhere here. The autofocus attribute rendered
+              by SSR but absent from the hydrated DOM trips React error #418
+              (hydration mismatch) on every production load. The primary button
+              is first in tab order, so keyboard users lose nothing. */}
           <div className="flex flex-col gap-3 sm:flex-row">
-            <button
-              onClick={handleHeroPractice}
-              // NOTE: no autoFocus here. The autofocus attribute rendered by
-              // SSR but absent from the hydrated DOM trips React error #418
-              // (hydration mismatch) on every production load. The button is
-              // first in tab order, so keyboard users lose nothing.
-              className="inline-flex min-h-[52px] items-center justify-center gap-3 rounded-[var(--p8-radius)] bg-[var(--p8-lamp)] px-5 py-3 text-sm font-black uppercase tracking-[0.16em] text-[#0b1418] shadow-[0_2px_8px_rgba(0,0,0,.45)] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--p8-vellum)]"
-            >
-              <Play size={18} fill="currentColor" strokeWidth={1.5} />
-              Start Private Skirmish
-            </button>
-            <button
-              onClick={onAIBattle}
-              className="inline-flex min-h-[52px] items-center justify-center gap-3 rounded-[var(--p8-radius)] border border-[var(--p8-brass-line)] bg-[var(--p8-deep)] px-5 py-3 text-sm font-black uppercase tracking-[0.16em] text-[var(--p8-vellum)] transition hover:border-[var(--p8-brass)] focus-visible:outline-2 focus-visible:outline-[var(--p8-lamp)]"
-            >
-              <Eye size={18} strokeWidth={1.5} />
-              Watch An Ambush
-            </button>
+            {isFirstVisit ? (
+              <>
+                <button
+                  onClick={handleHeroWatch}
+                  className="inline-flex min-h-[52px] items-center justify-center gap-3 rounded-[var(--p8-radius)] bg-[var(--p8-lamp)] px-5 py-3 text-sm font-black uppercase tracking-[0.16em] text-[#0b1418] shadow-[0_2px_8px_rgba(0,0,0,.45)] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--p8-vellum)]"
+                >
+                  <Eye size={18} strokeWidth={1.5} />
+                  Watch An Ambush
+                </button>
+                <button
+                  onClick={handleHeroPractice}
+                  className="inline-flex min-h-[52px] items-center justify-center gap-3 rounded-[var(--p8-radius)] border border-[var(--p8-brass-line)] bg-[var(--p8-deep)] px-5 py-3 text-sm font-black uppercase tracking-[0.16em] text-[var(--p8-vellum)] transition hover:border-[var(--p8-brass)] focus-visible:outline-2 focus-visible:outline-[var(--p8-lamp)]"
+                >
+                  <Play size={18} fill="currentColor" strokeWidth={1.5} />
+                  Take The Helm
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  onClick={handleHeroPractice}
+                  className="inline-flex min-h-[52px] items-center justify-center gap-3 rounded-[var(--p8-radius)] bg-[var(--p8-lamp)] px-5 py-3 text-sm font-black uppercase tracking-[0.16em] text-[#0b1418] shadow-[0_2px_8px_rgba(0,0,0,.45)] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--p8-vellum)]"
+                >
+                  <Play size={18} fill="currentColor" strokeWidth={1.5} />
+                  Start Private Skirmish
+                </button>
+                <button
+                  onClick={onAIBattle}
+                  className="inline-flex min-h-[52px] items-center justify-center gap-3 rounded-[var(--p8-radius)] border border-[var(--p8-brass-line)] bg-[var(--p8-deep)] px-5 py-3 text-sm font-black uppercase tracking-[0.16em] text-[var(--p8-vellum)] transition hover:border-[var(--p8-brass)] focus-visible:outline-2 focus-visible:outline-[var(--p8-lamp)]"
+                >
+                  <Eye size={18} strokeWidth={1.5} />
+                  Watch An Ambush
+                </button>
+              </>
+            )}
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
@@ -193,7 +231,7 @@ export default function EmptyStateView({
                 Mask
               </div>
               <p className="text-xs leading-5 text-[var(--p8-vellum-dim)]">
-                Session keys keep your main wallet out of match identity.
+                Your real identity stays hidden — rivals see a masked captain, never your wallet.
               </p>
             </div>
             <div className="rounded-[var(--p8-radius)] border border-[var(--p8-brass-line)] bg-[var(--p8-deep)] p-3">
@@ -202,7 +240,7 @@ export default function EmptyStateView({
                 Reveal
               </div>
               <p className="text-xs leading-5 text-[var(--p8-vellum-dim)]">
-                Ambush turns become the replay and challenge hook.
+                Every ambush becomes a replay worth sharing.
               </p>
             </div>
           </div>
@@ -215,16 +253,16 @@ export default function EmptyStateView({
         <ActionCard
           icon={Swords}
           label="Instant"
-          title="Play before wallet friction"
-          description="Start against an AI captain immediately. Learn the scouting and ambush loop before moving into real stakes."
+          title="No wallet needed"
+          description="Start against an AI captain immediately. Learn the scouting and ambush loop before sailing into ranked waters."
           tone="lamp"
           onClick={onPracticeMode}
         />
         <ActionCard
           icon={Radio}
           label="Watch"
-          title="Spectate command decisions"
-          description="Use AI battles as a live product demo: observe scouting, pressure, and reveal moments without setup."
+          title="Learn by watching first"
+          description="Watch two AI captains duel: study scouting, pressure, and reveal moments without lifting a finger."
           tone="signal"
           onClick={onAIBattle}
         />
@@ -250,7 +288,7 @@ export default function EmptyStateView({
               <div>
                 <div className="flex items-center gap-2 font-[var(--font-instrument)] text-[11px] uppercase tracking-[0.2em] text-[var(--p8-vellum)]">
                   <Anchor size={16} strokeWidth={1.5} />
-                  On-chain harbor
+                  Ranked harbor
                 </div>
                 <p className="mt-1 text-sm text-[var(--p8-vellum-dim)]">
                   Join a live lobby after you understand the ambush loop.
@@ -280,10 +318,10 @@ export default function EmptyStateView({
                   Competition unlocks after the hook lands
                 </div>
                 <p className="max-w-3xl text-sm leading-6 text-[var(--p8-vellum-dim)]">
-                  Connect a wallet when you want provable wins, public captain
-                  status, lobbies, and eventually shareable Solana challenge
-                  links. Until then, the skirmish and AI battle modes are the
-                  fastest way to feel the game.
+                  Connect a wallet when you want ranked wins, a public captain
+                  name, live lobbies, and challenge links worth sharing. Until
+                  then, the skirmish and AI battle modes are the fastest way
+                  to feel the game.
                 </p>
               </div>
               <button

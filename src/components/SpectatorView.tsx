@@ -264,7 +264,7 @@ export default function SpectatorView({
         {/* Game info bar */}
         <div className="mt-3 flex items-center gap-6 text-sm">
           <span className="text-[var(--p8-vellum-dim)]">
-            Game:{" "}
+            Battle:{" "}
             <span className="font-[var(--font-instrument)] text-[var(--p8-signal)]">{gameState.gameId}</span>
           </span>
           <span className="text-[var(--p8-vellum-dim)]">

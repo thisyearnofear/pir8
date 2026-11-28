@@ -106,6 +106,40 @@ and spectator-copy issues. Fixed in two passes, verified `tsc` clean and
   edge-injected `<head>` text node described below remains as the residual
   production-only trigger.
 
+## Round-2 playtest repairs: silent Move/Attack/Claim (2026-11-28)
+
+Round 2 confirmed the crash, fog, End Turn, console, and spectate fixes,
+but Move/Attack/Claim silently did nothing, so no skirmish could be won.
+Browser-driven reproduction (dev server + CDP clicks and keyboard delivery
+against live game state) isolated four defects, all fixed and verified
+move/attack/claim executing with toasts in a fresh skirmish:
+
+- `makePracticeClaim` never sent `toCoordinate`, which the engine requires:
+every claim failed. It now sends the ship's coordinate.
+- Tapping an enemy routed to `onCellSelect` (a *move* order), stacking
+onto the enemy's cell or evaporating. `PirateMap` now routes enemy taps
+to `onShipClick`; practice shells them into a targeted attack with
+range feedback, and `GameContainer` only opens the orders modal for
+ships the operator commands.
+- Resumed stale saves (maps whose cells don't match the engine) rejected
+every action while highlights kept promising. Saves now validate on
+load (grid shape, known cell types, sane ship positions); failures are
+discarded for a fresh chart with a loud notice, never a silent resume.
+- Highlights are engine truth: move uses `MapEngine.isPathClear` and
+attack uses the engine's 1.5x range rule, so a lit cell executes. The
+engine also rejects moves onto occupied cells. Every engine rejection
+now toasts its reason — no action fails silently.
+- Thought Stream verified filling in both modes (skirmish after turn 1,
+AI demo with 12+ entries from both captains with scores); the round-2
+"dead forever" observation does not reproduce on this build.
+- New `tests/unit/poison-save.test.ts` pins the resume validation and
+the occupied-cell rule. Suite: 184/185 (one pre-existing probabilistic
+`simulationBalance` flake, green in isolation).
+- Same commit also ships the ruthless-UX pass: player-words copy (no
+"preview data"/"blockchain fees"/"game id"), tutorial names the three
+win paths, first visit lands on Watch An Ambush, and the observer panel
+carries a Take-The-Helm conversion button.
+
 ## Recommended in-window scope
 
 The highest-value feature is a **Byte-compatible practice-skirmish API** if it can be proven quickly:

@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import type { CSSProperties } from "react";
 import { GameMap, Ship, ShipType, TerritoryCellType } from "../types/game";
 import { PirateGameManager } from "../lib/pirateGameEngine";
+import { MapEngine } from "@/lib/engine/map";
 import { GameBalance } from "../lib/gameBalance";
 import TerritoryTooltip from "./TerritoryTooltip";
 import { useMobileOptimized } from "@/hooks/useMobileOptimized";
@@ -271,6 +272,14 @@ export default function PirateMap({
       onShipClick(ship);
       return;
     }
+    // Tapping an enemy is an attack order, never a move: routing it to
+    // onCellSelect stacked the attacker onto the enemy's cell (or, on a
+    // stale chart, evaporated). Round-2 playtest: clicks in ambush range
+    // dealt no damage and gave no feedback.
+    if (ship && isEnemyShip(ship) && onShipClick) {
+      onShipClick(ship);
+      return;
+    }
     onCellSelect(coordinate);
   };
 
@@ -361,15 +370,25 @@ export default function PirateMap({
     const isSelectedPosition =
       PirateGameManager.coordinateToString(selectedShip.position) === coordinate;
 
+    // Highlights are a promise: a lit cell must execute. Move uses the same
+    // traversability check as the engine (islands, reefs, whirlpools are
+    // never lit), and attack uses the engine's 1.5x range rule — the same
+    // rule the orders-panel auto-attack uses. Round-2 playtest: lit cells
+    // evaporated on click because the highlight and the engine disagreed.
     const isMoveOption =
       !isSelectedPosition &&
       !targetShip &&
-      distance <= selectedShip.speed;
+      distance <= selectedShip.speed &&
+      MapEngine.isPathClear(
+        gameMap,
+        selectedShip.position,
+        PirateGameManager.stringToCoordinate(coordinate),
+      );
 
     const isAttackOption =
       !!targetShip &&
       isEnemyShip(targetShip) &&
-      distance <= selectedRange;
+      distance <= selectedRange * 1.5;
 
     return { isMoveOption, isAttackOption, isThreatened, targetShip };
   };

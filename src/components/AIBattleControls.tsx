@@ -17,6 +17,8 @@ interface AIBattleControlsProps {
   onToggleReasoning?: () => void;
   /** Latest AI decision — drives tactical commentary, not just turn counts. */
   currentReasoning?: AIReasoning | null;
+  /** Observer conversion: drop into a live skirmish from the demo. */
+  onTakeHelm?: () => void;
 }
 
 function shortShipId(shipId?: string): string {
@@ -54,6 +56,7 @@ export default function AIBattleControls({
   isAIvsAIMode,
   onToggleReasoning,
   currentReasoning,
+  onTakeHelm,
 }: AIBattleControlsProps) {
   const [commentary, setCommentary] = useState<string>('');
   const [commentaryHistory, setCommentaryHistory] = useState<string[]>([]);
@@ -153,6 +156,16 @@ export default function AIBattleControls({
           ))}
         </div>
       </div>
+
+      {/* Take the helm — the demo is the tutorial, this is the conversion. */}
+      {onTakeHelm && (
+        <button
+          onClick={onTakeHelm}
+          className="w-full max-w-xs rounded-[var(--p8-radius)] bg-[var(--p8-lamp)] px-4 py-3 text-sm font-black uppercase tracking-[0.14em] text-[#0b1418] shadow-[var(--p8-shadow-instrument)] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--p8-vellum)]"
+        >
+          Take the helm — play now
+        </button>
+      )}
 
       {/* AI Battle Info */}
       {gameState && (

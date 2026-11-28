@@ -65,14 +65,13 @@ export default function CompetitivePlatform({
   }, []);
 
   const isPreviewData = snapshot.provenance !== "live";
+  // Player words only: nobody outside the team knows what testnet,
+  // seeded, or provenance means. Live boards say so; everything else is
+  // a season preview until the wallet connects.
   const provenanceLabel =
     snapshot.provenance === "live"
-      ? "Live data"
-      : snapshot.provenance === "testnet"
-        ? "Testnet data"
-        : snapshot.provenance === "seeded"
-          ? "Preview data — seeded examples"
-          : "Preview data";
+      ? "Live standings"
+      : "Season preview";
   const openChallenges = snapshot.challengeRecords.filter(
     (record) => record.status === "open",
   ).length;
@@ -103,9 +102,8 @@ export default function CompetitivePlatform({
           </div>
           <div className="mb-3 flex flex-wrap gap-2">
             <StatusPill>
-              {loadState === "loading" ? "Loading data" : provenanceLabel}
+              {loadState === "loading" ? "Updating…" : provenanceLabel}
             </StatusPill>
-            {loadState === "fallback" && <StatusPill>Offline fallback</StatusPill>}
             {openChallenges > 0 && <StatusPill>{openChallenges} open challenges</StatusPill>}
           </div>
 
@@ -178,7 +176,7 @@ export default function CompetitivePlatform({
               Bounty Board
             </div>
             {isPreviewData ? (
-              <StatusPill>Preview data — seeded examples</StatusPill>
+              <StatusPill>Sample contracts</StatusPill>
             ) : (
               <StatusPill>Public targets</StatusPill>
             )}
@@ -220,7 +218,7 @@ export default function CompetitivePlatform({
               Captain Profiles
             </div>
             {isPreviewData ? (
-              <StatusPill>Preview data — seeded examples</StatusPill>
+              <StatusPill>Sample captains</StatusPill>
             ) : (
               <StatusPill>Reputation preview</StatusPill>
             )}

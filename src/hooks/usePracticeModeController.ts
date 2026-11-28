@@ -3,6 +3,17 @@ import type { Player } from "@/types/game";
 
 export type PracticeDifficulty = "novice" | "pirate" | "captain" | "admiral";
 
+/** First-run gate: once set, the landing leads with playing instead of watching. */
+export const SAILED_STORAGE_KEY = "pir8_sailed";
+
+function markSailed() {
+  try {
+    localStorage.setItem(SAILED_STORAGE_KEY, "1");
+  } catch {
+    // Storage unavailable — the landing simply keeps the first-visit layout.
+  }
+}
+
 interface UsePracticeModeControllerOptions {
   publicKey?: { toString(): string } | null;
   startPracticeGame: (player: Player, difficulty: PracticeDifficulty) => boolean;
@@ -60,6 +71,7 @@ export function usePracticeModeController({
 
       const success = startPracticeGame(practicePlayer, difficulty);
       if (success) {
+        markSailed();
         setShowPracticeMenu(false);
         handleGameEvent(`⚔️ Practice mode: ${difficulty} AI opponent!`);
       }
@@ -75,6 +87,7 @@ export function usePracticeModeController({
         speed,
       );
       if (success) {
+        markSailed();
         handleGameEvent(`⚔️ AI Battle: ${difficulty1} vs ${difficulty2}!`);
       }
     },

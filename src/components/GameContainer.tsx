@@ -112,10 +112,13 @@ export default function GameContainer(props: GameContainerProps) {
     };
   }, [gameState?.gameStatus, tutorialComplete, isPracticeMode, onboardingActive]);
 
+  // The tutorial names the win; the first turn shows it. Closing the
+  // tutorial raises the victory-paths hint so turn one reads as a decision.
   const handleTutorialComplete = () => {
     localStorage.setItem('pir8_tutorial_complete', 'true');
     setTutorialComplete(true);
     setShowTutorial(false);
+    setHintTrigger({ type: 'VICTORY_CONDITION' });
     Haptic.success();
   };
 
@@ -123,6 +126,7 @@ export default function GameContainer(props: GameContainerProps) {
     localStorage.setItem('pir8_tutorial_complete', 'true');
     setTutorialComplete(true);
     setShowTutorial(false);
+    setHintTrigger({ type: 'VICTORY_CONDITION' });
     Haptic.light();
   };
 
@@ -254,7 +258,12 @@ export default function GameContainer(props: GameContainerProps) {
       onCloseShipActionModal: () => setShipActionModalShip(null),
       onShipClick: (ship: Ship) => {
         onShipClick(ship);
-        setShipActionModalShip(ship);
+        // Enemy taps are attack orders, not selections: never open the
+        // orders modal for a ship the operator doesn't command. (Also keeps
+        // spectator taps from opening orders for AI fleets.)
+        if (currentPlayer?.ships?.some((s) => s.id === ship.id)) {
+          setShipActionModalShip(ship);
+        }
       },
       decisionTimeMs: decisionTime,
       currentPlayerName:
