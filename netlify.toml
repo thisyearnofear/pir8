@@ -6,7 +6,3 @@
 [build]
   command = "pnpm build"
   publish = ".next"
-
-[[edge_functions]]
-  path = "/*"
-  function = "strip-ai-comment"
