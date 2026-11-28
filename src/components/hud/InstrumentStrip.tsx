@@ -34,6 +34,8 @@ export interface InstrumentStripProps {
   weather?: WeatherEffect | null;
   resources?: Resources | null;
   isPracticeMode: boolean;
+  /** Observer HUD for AI-vs-AI demos: no helm, no player copy. */
+  isSpectator?: boolean;
   menuOpen: boolean;
   onToggleMenu: () => void;
 }
@@ -90,6 +92,7 @@ export function InstrumentStrip({
   weather,
   resources,
   isPracticeMode,
+  isSpectator,
   menuOpen,
   onToggleMenu,
 }: InstrumentStripProps) {
@@ -101,21 +104,23 @@ export function InstrumentStrip({
     <header className="p8-strip" role="banner">
       {/* HELM — whose watch, the decision clock, the speed bonus tier. */}
       <div className="p8-cluster">
-        <div className={`p8-cell ${isMyTurn ? 'p8-cell-lit' : ''}`} aria-live="polite">
+        <div className={`p8-cell ${isMyTurn && !isSpectator ? 'p8-cell-lit' : ''}`} aria-live="polite">
           <span className="p8-label">Helm</span>
           <span className="p8-cell-row">
             <Icon
-              name={isMyTurn ? 'compass' : 'hourglass'}
+              name={isSpectator ? 'eye' : isMyTurn ? 'compass' : 'hourglass'}
               size={14}
-              className={isMyTurn ? 'p8-text-lamp' : 'p8-text-mute'}
+              className={isMyTurn && !isSpectator ? 'p8-text-lamp' : 'p8-text-mute'}
             />
             <span
               className="p8-value"
               style={{ fontSize: 'var(--p8-fs-sm)', whiteSpace: 'nowrap' }}
             >
-              {isMyTurn
-                ? 'Your turn'
-                : `${opponent.slice(0, 10)}${opponent.length > 10 ? '…' : ''}`}
+              {isSpectator
+                ? 'Observing'
+                : isMyTurn
+                  ? 'Your turn'
+                  : `${opponent.slice(0, 10)}${opponent.length > 10 ? '…' : ''}`}
             </span>
           </span>
         </div>
@@ -222,14 +227,18 @@ export function InstrumentStrip({
         </div>
       </div>
 
-      {isPracticeMode && (
+      {(isSpectator || isPracticeMode) && (
         <Tooltip
-          content="Local practice game — connect a wallet for on-chain battles"
+          content={
+            isSpectator
+              ? "AI demonstration — both fleets are commanded by AI"
+              : "Local practice game — connect a wallet for on-chain battles"
+          }
           position="bottom"
         >
-          <span className="p8-chip cursor-help" style={{ alignSelf: 'center' }} aria-label="Practice mode">
-            <Icon name="zap" size={12} />
-            <span className="hidden sm:inline">Practice</span>
+          <span className="p8-chip cursor-help" style={{ alignSelf: 'center' }} aria-label={isSpectator ? "AI demonstration" : "Practice mode"}>
+            <Icon name={isSpectator ? 'eye' : 'zap'} size={12} />
+            <span className="hidden sm:inline">{isSpectator ? 'AI demo' : 'Practice'}</span>
           </span>
         </Tooltip>
       )}

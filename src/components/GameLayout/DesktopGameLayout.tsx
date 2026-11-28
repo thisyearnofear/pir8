@@ -35,6 +35,7 @@ interface DesktopGameLayoutProps {
   currentPlayerPK?: string;
   isPracticeMode: boolean;
   currentPlayer: Player | null;
+  isSpectator?: boolean;
 
   // Skill mechanics
   scanChargesRemaining: number;
@@ -94,6 +95,7 @@ export function DesktopGameLayout({
   currentPlayerName,
   currentPlayerPK,
   isPracticeMode,
+  isSpectator,
   currentPlayer,
   scanChargesRemaining,
   speedBonusAccumulated,
@@ -166,6 +168,7 @@ export function DesktopGameLayout({
           weather={gameState.globalWeather}
           resources={currentPlayer?.resources ?? null}
           isPracticeMode={isPracticeMode}
+          isSpectator={isSpectator}
           menuOpen={menuOpen}
           onToggleMenu={() => {
             Haptic.light();
@@ -222,6 +225,7 @@ export function DesktopGameLayout({
             The near edge of the table: selected-ship plaque, disposition
             instruments, and the single End Turn lever (DESIGN.md §8.3). */}
         <ActionRail
+          isSpectator={isSpectator}
           selectedShip={selectedShip ?? null}
           onShipPlaqueClick={() => {
             if (selectedShip) {

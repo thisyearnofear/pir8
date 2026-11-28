@@ -64,6 +64,15 @@ export default function CompetitivePlatform({
     };
   }, []);
 
+  const isPreviewData = snapshot.provenance !== "live";
+  const provenanceLabel =
+    snapshot.provenance === "live"
+      ? "Live data"
+      : snapshot.provenance === "testnet"
+        ? "Testnet data"
+        : snapshot.provenance === "seeded"
+          ? "Preview data — seeded examples"
+          : "Preview data";
   const openChallenges = snapshot.challengeRecords.filter(
     (record) => record.status === "open",
   ).length;
@@ -94,9 +103,7 @@ export default function CompetitivePlatform({
           </div>
           <div className="mb-3 flex flex-wrap gap-2">
             <StatusPill>
-              {loadState === "loading"
-                ? "Loading data"
-                : `${snapshot.provenance} data`}
+              {loadState === "loading" ? "Loading data" : provenanceLabel}
             </StatusPill>
             {loadState === "fallback" && <StatusPill>Offline fallback</StatusPill>}
             {openChallenges > 0 && <StatusPill>{openChallenges} open challenges</StatusPill>}
@@ -170,7 +177,11 @@ export default function CompetitivePlatform({
               <Coins size={16} />
               Bounty Board
             </div>
-            <StatusPill>Public targets</StatusPill>
+            {isPreviewData ? (
+              <StatusPill>Preview data — seeded examples</StatusPill>
+            ) : (
+              <StatusPill>Public targets</StatusPill>
+            )}
           </div>
           <div className="space-y-2">
             {snapshot.bountyTargets.map((target) => (
@@ -208,7 +219,11 @@ export default function CompetitivePlatform({
               <Users size={16} />
               Captain Profiles
             </div>
-            <StatusPill>Reputation preview</StatusPill>
+            {isPreviewData ? (
+              <StatusPill>Preview data — seeded examples</StatusPill>
+            ) : (
+              <StatusPill>Reputation preview</StatusPill>
+            )}
           </div>
           <div className="grid gap-3 md:grid-cols-3">
             {snapshot.captainProfiles.map((captain) => (

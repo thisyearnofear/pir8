@@ -17,6 +17,8 @@ interface GameContextValue {
   // Derived state
   currentPlayer: Player | null;
   isMyTurn: boolean;
+  /** True while an AI-vs-AI demo commands both fleets (observer HUD). */
+  isSpectatingAI: boolean;
   myShips: Ship[];
   allShips: Ship[];
   
@@ -60,6 +62,7 @@ export function GameProvider({ children, wallet }: { children: React.ReactNode, 
   const claimTerritory = usePirateGameStore((state) => state.claimTerritory);
   const passPracticeTurn = usePirateGameStore((state) => state.passPracticeTurn);
   const getMyPlayer = usePirateGameStore((state) => state.getMyPlayer);
+  const isAIvsAIMode = usePirateGameStore((state) => state.isAIvsAIMode);
   const isMyTurnForWallet = usePirateGameStore((state) => state.isMyTurn);
   const getMyShips = usePirateGameStore((state) => state.getMyShips);
   const getAllShips = usePirateGameStore((state) => state.getAllShips);
@@ -101,6 +104,7 @@ export function GameProvider({ children, wallet }: { children: React.ReactNode, 
     selectedShipId,
     currentPlayer,
     isMyTurn,
+    isSpectatingAI: isAIvsAIMode,
     myShips,
     allShips,
     decisionTime,

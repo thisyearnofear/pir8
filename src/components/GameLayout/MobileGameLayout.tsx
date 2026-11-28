@@ -36,6 +36,7 @@ interface MobileGameLayoutProps {
   currentPlayerPK?: string;
   isPracticeMode: boolean;
   currentPlayer: Player | null;
+  isSpectator?: boolean;
   
   // Skill mechanics
   scanChargesRemaining: number;
@@ -78,6 +79,7 @@ export function MobileGameLayout({
   currentPlayerName,
   currentPlayerPK,
   isPracticeMode,
+  isSpectator,
   currentPlayer,
   scanChargesRemaining,
   speedBonusAccumulated,
@@ -137,6 +139,7 @@ export function MobileGameLayout({
           weather={gameState.globalWeather}
           resources={currentPlayer?.resources ?? null}
           isPracticeMode={isPracticeMode}
+          isSpectator={isSpectator}
           menuOpen={menuOpen}
           onToggleMenu={() => {
             Haptic.light();
@@ -191,6 +194,7 @@ export function MobileGameLayout({
           single End Turn lever. No fork (DESIGN.md §9). */}
       <div className="relative z-40">
         <ActionRail
+          isSpectator={isSpectator}
           selectedShip={selectedShip ?? null}
           onShipPlaqueClick={() => {
             if (selectedShip) {

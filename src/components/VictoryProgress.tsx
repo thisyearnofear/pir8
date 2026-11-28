@@ -105,7 +105,7 @@ export default function VictoryProgress({
                 <Icon name={p.icon} size={12} /> {p.label}
               </span>
               <span className="font-mono text-slate-400">
-                {Math.round(p.ratio * 100)}%<span className="text-slate-600">/{p.goalLabel}</span>
+                {pct}%<span className="text-slate-600"> of {p.goalLabel} goal</span>
               </span>
             </div>
             <div

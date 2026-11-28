@@ -5,6 +5,7 @@ import '@/styles/design-tokens.css'
 import '@/styles/MusicPlayer.css'
 import '@solana/wallet-adapter-react-ui/styles.css'
 import { SafeWalletProvider } from '@/components/SafeWalletProvider'
+import { ResponsiveProvider } from '@/contexts/ResponsiveContext'
 
 // Three type registers — see DESIGN.md §3.
 // interface / instrument / world
@@ -115,9 +116,11 @@ export default function RootLayout({
           </div>
         </div>
         <SafeWalletProvider>
-          <div className="min-h-screen bg-[var(--p8-ink)] text-[var(--p8-vellum)]">
-            {children}
-          </div>
+          <ResponsiveProvider>
+            <div className="min-h-screen bg-[var(--p8-ink)] text-[var(--p8-vellum)]">
+              {children}
+            </div>
+          </ResponsiveProvider>
         </SafeWalletProvider>
       </body>
     </html>

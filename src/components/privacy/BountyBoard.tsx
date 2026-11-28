@@ -202,9 +202,8 @@ function ProfileTab({ dossier, predictability }: ProfileTabProps) {
       {/* Analysis Summary */}
       <div className="p-4 bg-orange-900/20 border border-orange-500/30 rounded-xl">
         <p className="text-sm text-orange-200">
-          <span className="font-bold">💡 AI Analysis:</span> After watching you for{' '}
-          {dossier.movesAnalyzed} turns, the AI has identified{' '}
-          {dossier.patternsIdentified.length} behavioral patterns that can be exploited.
+          <span className="font-bold">💡 AI Analysis:</span>{' '}
+          {`After watching you for ${dossier.movesAnalyzed} turns, the AI has identified ${dossier.patternsIdentified.length} behavioral patterns that can be exploited.`}
         </p>
       </div>
     </div>

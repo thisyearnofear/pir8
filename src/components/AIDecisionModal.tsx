@@ -7,6 +7,7 @@
 
 import { AIReasoning } from '@/lib/pirateGameEngine';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { useAutofocusOnShow } from '@/hooks/useAutofocus';
 
 interface AIDecisionModalProps {
   reasoning: AIReasoning | null;
@@ -29,6 +30,9 @@ export default function AIDecisionModal({
   playerName,
   onClose
 }: AIDecisionModalProps) {
+  // Client-only focus (no autoFocus attribute) so SSR and hydration agree.
+  // Hook sits before the early return to keep hook order stable.
+  const continueRef = useAutofocusOnShow<HTMLButtonElement>(isVisible);
   if (!isVisible || !reasoning) return null;
 
   const { chosenOption, optionsConsidered = [], gameAnalysis, difficulty, thinkingTime } = reasoning || {};
@@ -202,7 +206,7 @@ export default function AIDecisionModal({
         {/* Continue Button */}
         <button
           onClick={onClose}
-          autoFocus
+          ref={continueRef}
           className="w-full rounded-[var(--p8-radius)] bg-[var(--p8-lamp)] px-4 py-3 text-sm font-black uppercase tracking-[0.14em] text-[#0b1418] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--p8-vellum)]"
         >
           Continue watching

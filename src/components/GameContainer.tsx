@@ -22,6 +22,7 @@ import { ContextualHints, HINT_TEMPLATES } from './onboarding/ContextualHints';
 import { Ship } from '@/types/game';
 import { useGame } from '@/contexts/GameContext';
 import { usePirateGameStore } from '@/store/gameStore';
+import { useAutofocusOnShow } from '@/hooks/useAutofocus';
 
 // =============================================================================
 // TYPES
@@ -40,6 +41,8 @@ export interface GameContainerProps {
   // Optional overrides
   onPracticeMode?: () => void;
   onStartGame?: () => Promise<void>;
+  /** True while the welcome modal is up — the in-game coach waits for it. */
+  onboardingActive?: boolean;
 }
 
 // =============================================================================
@@ -60,6 +63,7 @@ export default function GameContainer(props: GameContainerProps) {
     selectShip,
     decisionTime,
     currentPlayer,
+    isSpectatingAI,
   } = game;
 
   const {
@@ -85,14 +89,28 @@ export default function GameContainer(props: GameContainerProps) {
   // TUTORIAL & ONBOARDING
   // =============================================================================
 
+  const { onboardingActive } = props;
+
   useEffect(() => {
-    if (gameState?.gameStatus === 'active' && !tutorialComplete && isPracticeMode) {
-      const hasSeenTutorial = localStorage.getItem('pir8_tutorial_complete');
-      if (!hasSeenTutorial) {
-        setShowTutorial(true);
-      }
+    // The coach never stacks on the welcome modal: it waits until onboarding
+    // is dismissed, then takes a beat so two modals never slam back-to-back.
+    // Once-ever is enforced by pir8_tutorial_complete below.
+    if (onboardingActive) return;
+    if (gameState?.gameStatus !== 'active' || tutorialComplete || !isPracticeMode) return;
+    let cancelled = false;
+    try {
+      if (localStorage.getItem('pir8_tutorial_complete')) return;
+    } catch {
+      return;
     }
-  }, [gameState?.gameStatus, tutorialComplete, isPracticeMode]);
+    const timer = setTimeout(() => {
+      if (!cancelled) setShowTutorial(true);
+    }, 1200);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [gameState?.gameStatus, tutorialComplete, isPracticeMode, onboardingActive]);
 
   const handleTutorialComplete = () => {
     localStorage.setItem('pir8_tutorial_complete', 'true');
@@ -225,9 +243,13 @@ export default function GameContainer(props: GameContainerProps) {
 
   if (gameState?.gameStatus === 'active' && gameState.gameMap) {
     // Merge context and props for sub-components
+    // In AI-vs-AI the observer commands nothing: the layouts render a
+    // spectator rail/helm instead of player controls.
     const mergedProps = {
       ...game,
       ...props,
+      isSpectator: isSpectatingAI,
+      currentPlayerPK: currentPlayer?.publicKey,
       shipActionModalShip,
       onCloseShipActionModal: () => setShipActionModalShip(null),
       onShipClick: (ship: Ship) => {
@@ -288,6 +310,8 @@ interface GamePlaceholderProps {
 }
 
 function GamePlaceholder({ onPracticeMode, onOpenLeaderboard }: GamePlaceholderProps) {
+  // Client-only focus: no autoFocus attribute, so SSR and hydration agree.
+  const playNowRef = useAutofocusOnShow<HTMLButtonElement>(true);
   return (
     <div className="flex min-h-screen items-center justify-center bg-[var(--p8-ink)]">
       <div className="mx-auto max-w-2xl px-6 py-12 text-center">
@@ -311,7 +335,7 @@ function GamePlaceholder({ onPracticeMode, onOpenLeaderboard }: GamePlaceholderP
         <div className="mb-8 flex flex-col justify-center gap-4 sm:flex-row">
           <button
             onClick={onPracticeMode}
-            autoFocus
+            ref={playNowRef}
             className="rounded-[var(--p8-radius)] bg-[var(--p8-lamp)] px-8 py-4 text-sm font-black uppercase tracking-[0.16em] text-[#0b1418] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--p8-vellum)]"
           >
             Play Now (Free)

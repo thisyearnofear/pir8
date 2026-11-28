@@ -26,6 +26,7 @@ function getResolvedProgramId(): PublicKey {
  * Fetch game state directly from Solana blockchain (client-side only)
  */
 export async function fetchGameStateClient(gameId: number = 0): Promise<any> {
+  if (!Number.isFinite(gameId)) return null;
   try {
     const rpcUrl = SOLANA_CONFIG.RPC_URL || "https://api.devnet.solana.com";
     const connection = new Connection(rpcUrl, "confirmed");
@@ -59,7 +60,7 @@ export async function fetchGameStateClient(gameId: number = 0): Promise<any> {
         (error.message.includes("Account does not exist") ||
           error.message.includes("could not find account"))
       ) {
-        console.log(`Game ${gameId} not found on-chain`);
+        console.debug(`Game ${gameId} not found on-chain`);
         return null;
       }
       throw error;

@@ -8,6 +8,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useAutofocusOnShow } from '@/hooks/useAutofocus';
 import { useSoundEffects } from '@/hooks/useSoundEffects';
 import { Icon } from '@/components/ui/Icon';
 import { Haptic } from '@/utils/haptics';
@@ -63,6 +64,8 @@ export function FirstTimeTutorial({
 
   const step = TUTORIAL_STEPS[currentStep];
   const progress = ((currentStep + 1) / TUTORIAL_STEPS.length) * 100;
+  // Client-only focus (no autoFocus attribute) so SSR and hydration agree.
+  const nextRef = useAutofocusOnShow<HTMLButtonElement>(isVisible);
 
   const handleNext = useCallback(() => {
     if (currentStep >= TUTORIAL_STEPS.length - 1) {
@@ -227,7 +230,7 @@ export function FirstTimeTutorial({
 
             <button
               onClick={handleNext}
-              autoFocus={currentStep === 0}
+              ref={nextRef}
               className="flex-1 rounded-[var(--p8-radius)] bg-[var(--p8-lamp)] px-4 py-3 text-sm font-black uppercase tracking-[0.14em] text-[#0b1418] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--p8-vellum)]"
             >
               {currentStep === TUTORIAL_STEPS.length - 1 ? 'Start playing' : 'Next →'}

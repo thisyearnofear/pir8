@@ -112,6 +112,7 @@ export const useAIBattleState = () =>
       getPlaybackSpeed: state.getPlaybackSpeed,
       setAIDecisionCallback: state.setAIDecisionCallback,
       aiReasoningHistory: state.aiReasoningHistory,
+      currentAIReasoning: state.currentAIReasoning,
     })),
   );
 

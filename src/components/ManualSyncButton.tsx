@@ -10,9 +10,15 @@ import { useState } from 'react';
  * Updated to use consolidated useGameLifecycle hook
  */
 export function ManualSyncButton() {
-  const { gameState } = usePirateGame();
+  const { gameState, gameMode } = usePirateGame();
   const { forceSync } = useGameLifecycle({ gameId: gameState?.gameId });
+  // Hooks stay above every early return so hook order is stable.
   const [isSyncing, setIsSyncing] = useState(false);
+  const isOfflineGame =
+    gameMode === "practice" ||
+    gameState?.gameId?.startsWith("practice_") ||
+    gameState?.gameId?.startsWith("ai_demo_");
+  if (isOfflineGame) return null;
 
   const handleManualSync = async () => {
     if (!gameState?.gameId) {

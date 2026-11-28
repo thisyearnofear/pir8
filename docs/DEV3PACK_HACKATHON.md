@@ -76,6 +76,36 @@ devtools are open. Not fixable from the repo: an edge-function strip was tried
 and reverted — it turned every draft document request into a 500. Possible
 platform-level fix (unverified): Team settings > AI enablement toggle.
 
+## Post-submission playtest repairs (2026-11-28)
+
+A desktop + 390px-viewport playtest found the skirmish unplayable (board
+crash on any interaction, dead End Turn/AI turns, empty Thought Stream,
+chain polling in offline practice, fog-of-war always revealed) plus trust
+and spectator-copy issues. Fixed in two passes, verified `tsc` clean and
+182/182 unit tests green:
+
+- `src/lib/engine/map.ts` was a stub returning `{ size, cells: [] }`; every
+  cell lookup missed, `TerritoryTooltip` crashed on `info.drift`, and
+  `isPathClear` rejected every move (frozen AI, empty commentary). Ported
+  the real generator from `packages/core` and hardened the tooltip.
+- Practice AI turns now always record their `AIReasoning` (single-player
+  practice generated none), including pass turns; the Thought Stream and
+  AI-vs-AI commentary narrate the chosen option, target, reason, and score.
+- On-chain sync/Helius/polling is gated off `practice_*` / `ai_demo_*`
+  games; `fetchGameStateClient` returns early on non-finite ids.
+- `GameContainer` passes the real `currentPlayerPK` into the map so fog of
+  war applies (previously `undefined` forced omniscient visibility);
+  competitive sections label non-live data as preview/seeded.
+- AI-vs-AI renders an observer HUD ("Observing", "AI commanding both
+  fleets", "AI demo" chip) instead of player controls.
+- In-repo hydration hardening: `ResponsiveProvider` is now mounted in
+  `app/layout.tsx` (mobile 390px previously always got the desktop layout),
+  all SSR-rendered `autoFocus` attributes were replaced with the
+  client-only `useAutofocusOnShow` effect hook, and the render-time
+  `new Date()` dossier fallback was hoisted to a module constant. The
+  edge-injected `<head>` text node described below remains as the residual
+  production-only trigger.
+
 ## Recommended in-window scope
 
 The highest-value feature is a **Byte-compatible practice-skirmish API** if it can be proven quickly:

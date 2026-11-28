@@ -87,7 +87,7 @@ export const TERRITORY_INFO: Record<
 export default function TerritoryTooltip({ type, position, isVisible }: TerritoryTooltipProps) {
   if (!isVisible) return null;
 
-  const info = TERRITORY_INFO[type];
+  const info = (type && TERRITORY_INFO[type]) || TERRITORY_INFO.water;
 
   return (
     <div

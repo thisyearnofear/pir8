@@ -323,6 +323,15 @@ export const createPracticeSlice: StateCreator<
       const decision = PirateGameManager.generateAIDecision(gameState, currentPlayer);
       aiDecisionCallback(decision.reasoning);
 
+      const recordReasoning = (reasoning: typeof decision.reasoning) => {
+        const prevHistory = get().aiReasoningHistory || [];
+        const newHistory = [reasoning, ...prevHistory].slice(0, 20);
+        set({
+          currentAIReasoning: reasoning,
+          aiReasoningHistory: newHistory,
+        });
+      };
+
       if (decision.action) {
         const result = PirateGameManager.processTurnAction(gameState, decision.action);
         if (result.success) {
@@ -361,15 +370,27 @@ export const createPracticeSlice: StateCreator<
         } else {
           const advancedState = PirateGameManager.advanceTurn(gameState);
           set({ gameState: advancedState });
+          recordReasoning(decision.reasoning);
           setTimeout(() => get().processAITurn(), 1000 / playbackSpeed);
         }
       } else {
         const advancedState = PirateGameManager.advanceTurn(gameState);
         set({ gameState: advancedState });
+        recordReasoning(decision.reasoning);
         setTimeout(() => get().processAITurn(), 1000 / playbackSpeed);
       }
     } else {
-      const updatedState = PirateGameManager.processAITurn(gameState);
+      // Record the AI's reasoning for the Thought Stream panel even in
+      // single-player practice: processAITurn alone discards it.
+      const decision = PirateGameManager.generateAIDecision(gameState, currentPlayer);
+      const updatedState = decision.action
+        ? (() => {
+            const result = PirateGameManager.processTurnAction(gameState, decision.action);
+            return result.success
+              ? PirateGameManager.advanceTurn(result.updatedGameState)
+              : PirateGameManager.advanceTurn(gameState);
+          })()
+        : PirateGameManager.advanceTurn(gameState);
       if (!isAIvsAIMode) savePracticeGame(updatedState);
 
       const newState = {
@@ -380,7 +401,13 @@ export const createPracticeSlice: StateCreator<
         })),
       };
 
-      set({ gameState: newState });
+      const prevHistory = get().aiReasoningHistory || [];
+      const newHistory = [decision.reasoning, ...prevHistory].slice(0, 20);
+      set({
+        gameState: newState,
+        currentAIReasoning: decision.reasoning,
+        aiReasoningHistory: newHistory,
+      });
 
       if (newState.gameStatus === "completed") {
         const winner = newState.players.find((p) => p.publicKey === newState.winner);

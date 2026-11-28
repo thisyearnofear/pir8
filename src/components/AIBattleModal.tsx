@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { useAutofocusOnShow } from '@/hooks/useAutofocus';
 
 interface AIBattleModalProps {
   isOpen: boolean;
@@ -24,6 +25,8 @@ export default function AIBattleModal({ isOpen, onClose, onStartBattle }: AIBatt
   const [difficulty1, setDifficulty1] = useState<Difficulty>('pirate');
   const [difficulty2, setDifficulty2] = useState<Difficulty>('captain');
   const [speed, setSpeed] = useState(1);
+  // Client-only focus (no autoFocus attribute) so SSR and hydration agree.
+  const startRef = useAutofocusOnShow<HTMLButtonElement>(isOpen);
 
   if (!isOpen) return null;
 
@@ -130,7 +133,7 @@ export default function AIBattleModal({ isOpen, onClose, onStartBattle }: AIBatt
           </button>
           <button
             onClick={handleStart}
-            autoFocus
+            ref={startRef}
             className="flex-1 rounded-[var(--p8-radius)] bg-[var(--p8-lamp)] py-2 font-bold text-[#0b1418] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--p8-vellum)]"
           >
             Start battle

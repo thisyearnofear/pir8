@@ -9,6 +9,17 @@ import PracticeMenuModal from '@/components/modals/PracticeMenuModal';
 import { PrivacyLessonModal, BountyBoard } from '@/components/privacy';
 import SpectatorView from '@/components/SpectatorView';
 
+// Stable fallback: building a fresh `new Date()` during render makes output
+// impure across SSR and hydration, so the default dossier is frozen once.
+const FALLBACK_DOSSIER = {
+  playerId: '',
+  movesAnalyzed: 0,
+  patternsIdentified: [],
+  predictabilityScore: 0,
+  typicalPlayStyle: 'balanced',
+  lastUpdated: new Date(0),
+} as const;
+
 interface ModalLayerProps {
   // Onboarding
   showOnboarding: boolean;
@@ -126,16 +137,7 @@ export function ModalLayer({
           />
 
           <BountyBoard
-            dossier={
-              privacySim.dossier || {
-                playerId: '',
-                movesAnalyzed: 0,
-                patternsIdentified: [],
-                predictabilityScore: 0,
-                typicalPlayStyle: 'balanced',
-                lastUpdated: new Date(),
-              }
-            }
+            dossier={(privacySim.dossier || FALLBACK_DOSSIER) as any}
             isVisible={privacySim.isDossierVisible}
             onClose={privacySim.hideDossier}
           />

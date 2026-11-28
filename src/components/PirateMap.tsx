@@ -130,7 +130,7 @@ export default function PirateMap({
 }: PirateMapProps) {
   const [hoveredCoordinate, setHoveredCoordinate] = useState<string | null>(null);
   const [tooltipPosition, setTooltipPosition] = useState({ x: 0, y: 0 });
-  const [focusedCoordinate, setFocusedCoordinate] = useState<string>("A1");
+  const [focusedCoordinate, setFocusedCoordinate] = useState<string>("0,0");
   const mapRef = useRef<HTMLDivElement>(null);
 
   // ENHANCED mobile optimization
@@ -530,12 +530,12 @@ export default function PirateMap({
 
   const initialFocus = useMemo(() => {
     const mine = visibleShips.find((s) => isMyShip(s));
-    return mine ? PirateGameManager.coordinateToString(mine.position) : "A1";
+    return mine ? PirateGameManager.coordinateToString(mine.position) : "0,0";
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visibleShips, currentPlayerPK]);
 
   useEffect(() => {
-    setFocusedCoordinate((prev) => (prev === "A1" ? initialFocus : prev));
+    setFocusedCoordinate((prev) => (prev === "0,0" ? initialFocus : prev));
   }, [initialFocus]);
 
   return (

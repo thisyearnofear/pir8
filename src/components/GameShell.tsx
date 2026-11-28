@@ -73,6 +73,7 @@ export default function GameShell() {
     getPlaybackSpeed,
     setAIDecisionCallback,
     aiReasoningHistory,
+    currentAIReasoning,
   } = useAIBattleState();
 
   const {
@@ -545,6 +546,7 @@ export default function GameShell() {
           onSpeedChange={setPlaybackSpeed}
           gameState={gameState}
           isAIvsAIMode={isAIvsAIMode}
+          currentReasoning={currentAIReasoning}
         />
       )}
 
@@ -580,6 +582,7 @@ export default function GameShell() {
               {isAIvsAIMode ? (
                 <AIBattleErrorBoundary>
                   <GameContainer
+                    onboardingActive={showOnboarding}
                     onShipAction={handleShipAction}
                     onShipClick={handleShipClick}
                     onCellSelect={handleCellSelect}
@@ -591,6 +594,7 @@ export default function GameShell() {
                 </AIBattleErrorBoundary>
               ) : (
                 <GameContainer
+                  onboardingActive={showOnboarding}
                   onShipAction={handleShipAction}
                   onShipClick={handleShipClick}
                   onCellSelect={handleCellSelect}

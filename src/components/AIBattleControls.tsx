@@ -7,6 +7,7 @@
 
 import { useState, useEffect } from 'react';
 import { Icon } from './ui/Icon';
+import type { AIReasoning } from '@/lib/pirateGameEngine';
 
 interface AIBattleControlsProps {
   playbackSpeed: number;
@@ -14,6 +15,36 @@ interface AIBattleControlsProps {
   gameState: any;
   isAIvsAIMode: boolean;
   onToggleReasoning?: () => void;
+  /** Latest AI decision — drives tactical commentary, not just turn counts. */
+  currentReasoning?: AIReasoning | null;
+}
+
+function shortShipId(shipId?: string): string {
+  if (!shipId) return 'a ship';
+  const parts = shipId.split('_');
+  // `AI_Blackbeard_pirate_3_sloop_1` -> sloop
+  const kind = parts[parts.length - 2] || parts[parts.length - 1] || shipId;
+  return kind;
+}
+
+function describeDecision(reasoning: AIReasoning | null | undefined): string | null {
+  const chosen = reasoning?.chosenOption;
+  if (!chosen) return null;
+  const target = chosen.target ? ` → ${chosen.target}` : '';
+  switch (chosen.type) {
+    case 'attack':
+      return `strikes with ${shortShipId(chosen.shipId)}${chosen.target ? ` at ${chosen.target}` : ''} — ${chosen.reason} (${chosen.score})`;
+    case 'move_ship':
+      return `sails ${shortShipId(chosen.shipId)}${target} — ${chosen.reason} (${chosen.score})`;
+    case 'claim_territory':
+      return `claims territory${target} — ${chosen.reason} (${chosen.score})`;
+    case 'build_ship':
+      return `builds${target} — ${chosen.reason} (${chosen.score})`;
+    case 'pass':
+      return `holds position — ${chosen.reason}`;
+    default:
+      return `${chosen.type}${target} — ${chosen.reason}`;
+  }
 }
 
 export default function AIBattleControls({
@@ -22,11 +53,13 @@ export default function AIBattleControls({
   gameState,
   isAIvsAIMode,
   onToggleReasoning,
+  currentReasoning,
 }: AIBattleControlsProps) {
   const [commentary, setCommentary] = useState<string>('');
   const [commentaryHistory, setCommentaryHistory] = useState<string[]>([]);
 
-  // Generate commentary based on game events
+  // Tactical commentary: what the AI decided and why, plus the latest
+  // board event. Falls back to the turn line only before the first decision.
   useEffect(() => {
     if (!isAIvsAIMode || !gameState) return;
 
@@ -35,9 +68,16 @@ export default function AIBattleControls({
 
     const turnText = `Turn ${gameState.turnNumber}`;
     const playerName = currentPlayer.username || currentPlayer.publicKey.slice(0, 8);
+    const difficulty = currentReasoning?.difficulty?.name;
+    const who = difficulty ? `${playerName} (${difficulty})` : playerName;
+    const decision = describeDecision(currentReasoning);
+    const lastEvent = gameState.eventLog?.[gameState.eventLog.length - 1]?.description;
 
-    // Simple commentary based on turn
-    const newCommentary = `${turnText}: ${playerName}'s turn...`;
+    const newCommentary = decision
+      ? `${turnText} — ${who} ${decision}`
+      : lastEvent
+        ? `${turnText} — ${who}: ${lastEvent}`
+        : `${turnText}: ${who} takes the helm…`;
     setCommentary(newCommentary);
 
     // Add to history (keep last 5)
@@ -47,7 +87,7 @@ export default function AIBattleControls({
       return [newCommentary, ...prev].slice(0, 5);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameState?.turnNumber, gameState?.currentPlayerIndex, isAIvsAIMode]);
+  }, [gameState?.turnNumber, gameState?.currentPlayerIndex, gameState?.eventLog?.length, currentReasoning, isAIvsAIMode]);
 
   if (!isAIvsAIMode) return null;
 

@@ -128,7 +128,6 @@ export default function PracticeMenuModal({
           </button>
           <button
             onClick={() => onStartPractice(selectedDifficulty)}
-            autoFocus
             className="flex-1 rounded-[var(--p8-radius)] bg-[var(--p8-lamp)] px-4 py-3 text-sm font-black uppercase tracking-[0.14em] text-[#0b1418] transition hover:brightness-110"
           >
             Set sail

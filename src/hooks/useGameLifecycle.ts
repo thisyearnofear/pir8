@@ -110,6 +110,10 @@ export function useGameLifecycle(options: GameLifecycleOptions = {}): GameLifecy
 
   const performSync = useCallback(async () => {
     if (!gameId || isSyncing) return;
+    // Offline practice / demo games have no on-chain account. Polling the
+    // RPC for them just burns rate-limit and spams "not found" logs.
+    if (gameId.startsWith("practice_") || gameId.startsWith("ai_demo_")) return;
+    if (usePirateGameStore.getState().gameMode === "practice") return;
 
     try {
       setIsSyncing(true);
@@ -211,16 +215,19 @@ export function useGameLifecycle(options: GameLifecycleOptions = {}): GameLifecy
     debouncedSync();
   }, [debouncedSync, setMessage]);
 
-  // Set up Helius monitor
+  // Set up Helius monitor (on-chain games only)
+  const isOfflineGame = !!gameId && (gameId.startsWith("practice_") || gameId.startsWith("ai_demo_"));
   const { isConnected: heliusConnected } = useHeliusMonitor({
     gameId,
     onGameEvent: handleHeliusEvent,
-    enabled: !!gameId
+    enabled: !!gameId && !isOfflineGame
   });
 
   // Set up polling fallback and initial sync
   useEffect(() => {
     if (!enableSync || !gameId) return;
+    if (gameId.startsWith("practice_") || gameId.startsWith("ai_demo_")) return;
+    if (usePirateGameStore.getState().gameMode === "practice") return;
 
     // Initial sync
     debouncedSync();

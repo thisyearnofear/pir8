@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { useAutofocusOnShow } from '@/hooks/useAutofocus';
 
 interface OnboardingModalProps {
   isOpen: boolean;
@@ -78,6 +79,8 @@ export default function OnboardingModal({ isOpen, onDismiss }: OnboardingModalPr
 
   const slide = SLIDES[currentSlide];
   const isLastSlide = currentSlide === SLIDES.length - 1;
+  // Client-only focus (no autoFocus attribute) so SSR and hydration agree.
+  const primaryRef = useAutofocusOnShow<HTMLButtonElement>(isOpen);
 
   const handleNext = useCallback(() => {
     if (isLastSlide) {
@@ -216,7 +219,7 @@ export default function OnboardingModal({ isOpen, onDismiss }: OnboardingModalPr
 
           <button
             onClick={handleNext}
-            autoFocus
+            ref={primaryRef}
             className="rounded-[var(--p8-radius)] bg-[var(--p8-lamp)] px-6 py-2.5 text-sm font-black uppercase tracking-[0.14em] text-[#0b1418] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--p8-vellum)] sm:px-8 sm:py-3"
           >
             {isLastSlide ? 'Set Sail' : 'Next'}

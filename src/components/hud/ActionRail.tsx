@@ -31,6 +31,8 @@ export interface ActionRailProps {
   territoryCount: number;
   isMyTurn: boolean;
   onEndTurn: () => void;
+  /** Observer rail for AI-vs-AI demos: no helm controls, no player copy. */
+  isSpectator?: boolean;
 }
 
 export function ActionRail({
@@ -40,6 +42,7 @@ export function ActionRail({
   territoryCount,
   isMyTurn,
   onEndTurn,
+  isSpectator,
 }: ActionRailProps) {
   return (
     <div className="p8-rail">
@@ -50,9 +53,11 @@ export function ActionRail({
         onClick={onShipPlaqueClick}
         disabled={!selectedShip}
         aria-label={
-          selectedShip
-            ? `${selectedShip.type}, ${selectedShip.health} of ${selectedShip.maxHealth} hull — open actions`
-            : 'No ship selected — tap a ship on the chart'
+          isSpectator
+            ? 'Spectating — no helm'
+            : selectedShip
+              ? `${selectedShip.type}, ${selectedShip.health} of ${selectedShip.maxHealth} hull — open actions`
+              : 'No ship selected — tap a ship on the chart'
         }
       >
         <Icon
@@ -95,7 +100,7 @@ export function ActionRail({
               whiteSpace: 'nowrap',
             }}
           >
-            Select a ship
+            {isSpectator ? 'Observing' : 'Select a ship'}
           </span>
         )}
       </button>
@@ -103,8 +108,8 @@ export function ActionRail({
       {/* DISPOSITION — fleet and territory standing. Stowed on narrow tables;
           the same numbers live in the stats drawer at every width. */}
       <div className="p8-cluster p8-stow-md">
-        <Tooltip content="Active ships in your fleet" position="top">
-          <div className="p8-cell cursor-help" aria-label={`${fleetCount} ships in your fleet`}>
+        <Tooltip content={isSpectator ? "Active ships on the board" : "Active ships in your fleet"} position="top">
+          <div className="p8-cell cursor-help" aria-label={isSpectator ? `${fleetCount} ships afloat` : `${fleetCount} ships in your fleet`}>
             <span className="p8-cell-row">
               <Icon name="fleet" size={13} className="p8-text-signal" />
               <span className="p8-value" style={{ fontSize: 'var(--p8-fs-sm)' }}>
@@ -113,8 +118,8 @@ export function ActionRail({
             </span>
           </div>
         </Tooltip>
-        <Tooltip content="Territories you control" position="top">
-          <div className="p8-cell cursor-help" aria-label={`${territoryCount} territories controlled`}>
+        <Tooltip content={isSpectator ? "Territories held" : "Territories you control"} position="top">
+          <div className="p8-cell cursor-help" aria-label={isSpectator ? `${territoryCount} territories held` : `${territoryCount} territories controlled`}>
             <span className="p8-cell-row">
               <Icon name="claim" size={13} className="p8-text-lamp" />
               <span className="p8-value" style={{ fontSize: 'var(--p8-fs-sm)' }}>
@@ -128,8 +133,27 @@ export function ActionRail({
       <div style={{ flex: 1 }} />
 
       {/* The one primary action — or, off-watch, an inert awaiting instrument
-          so the rail never presents a dead control. */}
-      {isMyTurn ? (
+          so the rail never presents a dead control. Spectators get an
+          observing instrument instead of any helm copy. */}
+      {isSpectator ? (
+        <div className="p8-cluster" aria-live="polite">
+          <div className="p8-cell">
+            <span className="p8-cell-row">
+              <Icon name="eye" size={13} className="p8-text-mute" />
+              <span
+                className="p8-text-dim"
+                style={{
+                  fontSize: 'var(--p8-fs-sm)',
+                  fontFamily: 'var(--p8-font-ui)',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                AI commanding both fleets
+              </span>
+            </span>
+          </div>
+        </div>
+      ) : isMyTurn ? (
         <button type="button" className="p8-lever" onClick={onEndTurn}>
           End Turn
           <Icon name="end-turn" size={16} strokeWidth={2} color="var(--p8-ink)" />
