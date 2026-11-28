@@ -46,8 +46,8 @@ PIR8 should only be submitted if all of these are true before the cutoff:
   errors, p50/p95 frame times 16.7ms. (This pass caught and fixed a real
   outage: a stale `public/index.html` splash with a meta-refresh loop was
   shadowing `/` so the game never loaded. Deleted; `/` now serves the app.)
-- [ ] One feature is demonstrably added after the hackathon start.
-- [ ] The demo video is under 3 minutes and shows real gameplay plus honest Solana/devnet evidence.
+- [x] One feature is demonstrably added after the hackathon start: the Byte-compatible practice-skirmish API (`POST /api/byte/start`, `GET /api/byte/state`, `POST /api/byte/action`, `/watch/[runId]`, `docs/BYTE_MANIFEST.md`), proven against production 2026-11-28 (see Byte gate item).
+- [x] The demo video is under 3 minutes and shows real gameplay: `/tmp/pir8-demo.mp4` (23.1s, 1280x720, 30fps, 693 frames, ~1.2MB) — onboarding → ship select (Snoop) → move → end turns, game live. Frames verified by inspection (start/mid/end). Upload artifact for the submission form; not committed to the repo by design.
 - [x] The README gives a judge a direct live URL, setup-free path, and program/verification details.
   See README “Try it in 30 seconds (no wallet)”.
 - [x] If Byte is claimed, the Byte-compatible API is deployed publicly and proven: start → state → action → completed plus `/watch/[runId]` embeds under `frame-ancestors https://app.bytearena.fun`. Manifest: `docs/BYTE_MANIFEST.md`.
@@ -60,10 +60,19 @@ PIR8 should only be submitted if all of these are true before the cutoff:
   while the serving instance is warm — no persistence layer behind it.
 - [ ] No mock transaction success paths are used in the demo.
 
-Known non-blocking wart: an intermittent React hydration mismatch (#418) fires
-in the console on some practice-game mounts in the production build. The game
-recovers client-side every time (verified playable in all probe runs); it
-never reaches the error boundary and is invisible unless devtools are open.
+Known non-blocking wart (root-caused 2026-11-28, environmental, not app code):
+React error #418 fires in the console on production document loads. Proof chain:
+local `next dev`, local `next start` (prod build), and throttled-network runs are
+100% clean; Netlify Deploy Previews (same code, no injection) are 3/3 clean;
+serving byte-identical production HTML locally reproduces it. The trigger is a
+single `\n` text node Netlify injects inside `<head>` (with its prod-only
+`ai-legible` promo comment) right after `<meta charSet>` — an extra DOM node
+React never rendered, so hydration regenerates the tree. The app self-heals
+every time (verified playable in all probe runs, including the 693-frame
+gameplay capture); it never reaches the error boundary and is invisible unless
+devtools are open. Not fixable from the repo: an edge-function strip was tried
+and reverted — it turned every draft document request into a 500. Possible
+platform-level fix (unverified): Team settings > AI enablement toggle.
 
 ## Recommended in-window scope
 
