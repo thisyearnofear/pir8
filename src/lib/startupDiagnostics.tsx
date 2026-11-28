@@ -98,5 +98,22 @@ export function StartupDiagnostics() {
     };
   }, []);
 
+  useEffect(() => {
+    // Navigation retry worker: masks intermittent edge 404s on document
+    // loads (network-first, one retry, cached-shell/branded fallback).
+    // API, POSTs and assets pass through untouched.
+    try {
+      if (
+        typeof navigator !== "undefined" &&
+        "serviceWorker" in navigator &&
+        window.location.protocol.startsWith("http")
+      ) {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      }
+    } catch {
+      // Service workers must never break startup.
+    }
+  }, []);
+
   return null;
 }
