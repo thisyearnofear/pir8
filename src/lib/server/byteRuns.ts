@@ -1,5 +1,6 @@
 import { PirateGameManager } from "@/lib/pirateGameEngine";
 import type { GameState, Player } from "@/types/game";
+import { readByteRun, saveByteRun } from "@/lib/server/byteStore";
 
 export type ByteDifficulty = "novice" | "pirate" | "captain" | "admiral";
 
@@ -16,20 +17,11 @@ export interface ByteRun {
   seenKeys: Set<string>;
 }
 
-const globalStore = globalThis as unknown as {
-  __pir8ByteRuns?: Map<string, ByteRun>;
-};
-
-function runs(): Map<string, ByteRun> {
-  if (!globalStore.__pir8ByteRuns) globalStore.__pir8ByteRuns = new Map();
-  return globalStore.__pir8ByteRuns;
-}
-
-function newRunId(): string {
+export function newRunId(): string {
   return `byte_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export function createByteRun(agentName: string, difficulty: ByteDifficulty): ByteRun {
+export function buildRun(agentName: string, difficulty: ByteDifficulty): ByteRun {
   const runId = newRunId();
   const humanKey = `byte_${runId}`;
   const human: Player = {
@@ -49,7 +41,7 @@ export function createByteRun(agentName: string, difficulty: ByteDifficulty): By
     lastActionWasAttack: false,
   };
   const gameState = PirateGameManager.createPracticeGame(human, difficulty);
-  const run: ByteRun = {
+  return {
     runId,
     agentName: human.username || "ByteAgent",
     humanKey,
@@ -61,12 +53,18 @@ export function createByteRun(agentName: string, difficulty: ByteDifficulty): By
     lastMessage: `Skirmish started vs ${difficulty} AI. Sink or claim to win.`,
     seenKeys: new Set(),
   };
-  runs().set(runId, run);
+}
+
+/** Create and persist a new run. */
+export async function createByteRun(agentName: string, difficulty: ByteDifficulty): Promise<ByteRun> {
+  const run = buildRun(agentName, difficulty);
+  await saveByteRun(run);
   return run;
 }
 
-export function getByteRun(runId: string): ByteRun | null {
-  return runs().get(runId) || null;
+/** Load a persisted run, or null when the runId was never created. */
+export async function getByteRun(runId: string): Promise<ByteRun | null> {
+  return readByteRun(runId);
 }
 
 /** Advance AI turns until the human is to move or the game ends. Pure loop, no timers. */
@@ -95,32 +93,74 @@ export interface ByteActionParams {
   portX?: number;
   portY?: number;
   idempotencyKey?: string;
+  /** Optional optimistic-concurrency guard: reject when run.moves differs. */
+  expectedMoves?: number;
+}
+
+export interface ByteActionResult {
+  ok: boolean;
+  message: string;
+  /** True only when the run's persistent state actually changed and must be saved. */
+  changed: boolean;
 }
 
 export function applyByteAction(
   run: ByteRun,
   action: string,
   params: ByteActionParams,
-): { ok: boolean; message: string } {
-  if (run.gameState.gameStatus === "completed") {
-    return { ok: false, message: "Run is already completed. No further actions accepted." };
+): ByteActionResult {
+  const ctx = { keyAdded: false };
+  const result = runByteAction(run, action, params, ctx);
+  // Any failure after the key was recorded rolls it back, so a corrected
+  // retry with the same key still executes instead of being swallowed.
+  if (!result.ok && ctx.keyAdded && params.idempotencyKey) {
+    run.seenKeys.delete(params.idempotencyKey);
   }
-  if (params.idempotencyKey) {
-    if (run.seenKeys.has(params.idempotencyKey)) {
-      return { ok: true, message: "Duplicate action ignored (idempotent replay)." };
-    }
-    run.seenKeys.add(params.idempotencyKey);
+  return result;
+}
+
+function runByteAction(
+  run: ByteRun,
+  action: string,
+  params: ByteActionParams,
+  ctx: { keyAdded: boolean },
+): ByteActionResult {
+  // Replay detection must come before optimistic-concurrency checks: after a
+  // successful first attempt the move count has advanced, so a retry carrying
+  // the original expectedMoves value is stale by definition but still must be
+  // recognized as a duplicate.
+  if (params.idempotencyKey && run.seenKeys.has(params.idempotencyKey)) {
+    return { ok: true, message: "Duplicate action ignored (idempotent replay).", changed: false };
+  }
+  if (run.gameState.gameStatus === "completed") {
+    return { ok: false, message: "Run is already completed. No further actions accepted.", changed: false };
+  }
+  if (params.expectedMoves !== undefined && params.expectedMoves !== run.moves) {
+    return {
+      ok: false,
+      message: `Stale request: run is at move ${run.moves}, request expected ${params.expectedMoves}. Re-read state and retry.`,
+      changed: false,
+    };
   }
 
   const gs = run.gameState;
   const current = gs.players[gs.currentPlayerIndex];
   if (!current || current.publicKey !== run.humanKey) {
     // If it is the AI's turn (agent polled mid-settle), settle first.
+    const beforeSettle = run.gameState;
     settleAiTurns(run);
+    const settled = run.gameState !== beforeSettle;
     const after = run.gameState.players[run.gameState.currentPlayerIndex];
     if (!after || after.publicKey !== run.humanKey) {
-      return { ok: false, message: "Not your turn yet. Read state again." };
+      return { ok: false, message: "Not your turn yet. Read state again.", changed: settled };
     }
+  }
+
+  // Only now is the action actually going to run: record the idempotency key
+  // so a validation failure or wrong-turn retry can reuse the same key.
+  if (params.idempotencyKey) {
+    run.seenKeys.add(params.idempotencyKey);
+    ctx.keyAdded = true;
   }
 
   const ts = Date.now();
@@ -136,7 +176,7 @@ export function applyByteAction(
   switch (action) {
     case "move": {
       if (!params.shipId || params.toX === undefined || params.toY === undefined) {
-        return { ok: false, message: "move requires shipId, toX, toY." };
+        return { ok: false, message: "move requires shipId, toX, toY.", changed: false };
       }
       result = PirateGameManager.processTurnAction(gs, {
         ...base,
@@ -147,7 +187,7 @@ export function applyByteAction(
     }
     case "attack": {
       if (!params.shipId || !params.targetShipId) {
-        return { ok: false, message: "attack requires shipId and targetShipId." };
+        return { ok: false, message: "attack requires shipId and targetShipId.", changed: false };
       }
       result = PirateGameManager.processTurnAction(gs, {
         ...base,
@@ -157,7 +197,7 @@ export function applyByteAction(
       break;
     }
     case "claim": {
-      if (!params.shipId) return { ok: false, message: "claim requires shipId." };
+      if (!params.shipId) return { ok: false, message: "claim requires shipId.", changed: false };
       result = PirateGameManager.processTurnAction(gs, {
         ...base,
         type: "claim_territory",
@@ -175,7 +215,7 @@ export function applyByteAction(
     }
     case "build": {
       if (!params.shipType || params.portX === undefined || params.portY === undefined) {
-        return { ok: false, message: "build requires shipType, portX, portY." };
+        return { ok: false, message: "build requires shipType, portX, portY.", changed: false };
       }
       result = PirateGameManager.processTurnAction(gs, {
         ...base,
@@ -193,8 +233,7 @@ export function applyByteAction(
       run.updatedAt = Date.now();
       run.lastMessage = "Turn passed.";
       settleAiTurns(run);
-      run.moves += 0;
-      return { ok: true, message: run.lastMessage };
+      return { ok: true, message: run.lastMessage , changed: true };
     }
     case "quit": {
       run.gameState = { ...gs, gameStatus: "completed", winner: gs.winner || "ai_win_by_quit" };
@@ -206,15 +245,15 @@ export function applyByteAction(
       }
       run.updatedAt = Date.now();
       run.lastMessage = "Agent quit the skirmish.";
-      return { ok: true, message: run.lastMessage };
+      return { ok: true, message: run.lastMessage , changed: true };
     }
     default:
-      return { ok: false, message: `Unknown action \"${action}\". Valid: move, attack, claim, collect, build, end_turn, quit.` };
+      return { ok: false, message: `Unknown action \"${action}\". Valid: move, attack, claim, collect, build, end_turn, quit.`, changed: false };
   }
 
-  if (!result) return { ok: false, message: "Action failed to execute." };
+  if (!result) return { ok: false, message: "Action failed to execute.", changed: false };
   if (!result.success) {
-    return { ok: false, message: result.message || "Illegal move." };
+    return { ok: false, message: result.message || "Illegal move.", changed: false };
   }
   // Human action landed: advance past human, then let AI answer.
   run.gameState = PirateGameManager.advanceTurn(result.updatedGameState);
@@ -222,7 +261,7 @@ export function applyByteAction(
   run.moves += 1;
   run.updatedAt = Date.now();
   run.lastMessage = result.message;
-  return { ok: true, message: result.message };
+  return { ok: true, message: result.message , changed: true };
 }
 
 export interface ByteStateJson {

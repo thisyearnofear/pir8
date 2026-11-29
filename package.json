@@ -15,7 +15,8 @@
     "anchor:check-program": "node scripts/check-program-consistency.js",
     "anchor:deploy-program": "bash scripts/deploy-program.sh",
     "prepare": "husky",
-    "check-contract": "node scripts/check-design-contract.mjs"
+    "check-contract": "node scripts/check-design-contract.mjs",
+    "smoke:byte": "node scripts/byteSmoke.mjs"
   },
   "lint-staged": {
     "*.{ts,tsx}": [
@@ -27,6 +28,7 @@
   },
   "dependencies": {
     "@coral-xyz/anchor": "^0.32.1",
+    "@netlify/blobs": "10.7.13",
     "@solana-mobile/wallet-adapter-mobile": "2.2.5",
     "@solana/wallet-adapter-base": "^0.9.27",
     "@solana/wallet-adapter-react": "0.15.39",

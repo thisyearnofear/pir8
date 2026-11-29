@@ -260,7 +260,13 @@ pnpm check-contract
    Supremacy, Riches), then a hint points at the bars while you play your
    first turn. No wallet, no signature, nothing to install.
 4. Machine players: `POST /api/byte/start` → play via `/api/byte/action` →
-   spectate at `/watch/[runId]` (see `docs/BYTE_MANIFEST.md`).
+   spectate at `/watch/[runId]` (see `docs/BYTE_MANIFEST.md`). Byte runs are
+   persisted durably (Netlify Blobs), so they survive serverless restarts, and
+   completed runs stay readable for the retention window. Retry-safe with
+   `idempotencyKey` / `expectedMoves`; prove the chain with `pnpm smoke:byte`.
+5. On-chain proof: `/proof` shows the canonical devnet program ID, what is
+   on-chain vs practice in plain language, and live links to recent program
+   transactions when any exist.
 
 ## 🎯 Current Status
 
@@ -271,11 +277,17 @@ pnpm check-contract
   via `src/components/ui/Icon.tsx`). `pnpm check-contract` enforces
   **45 protected surfaces**; `neon-*` survives only as deprecated Tailwind
   aliases into cabin channels.
-- **Test suite green:** 182 passed / 7 skipped / 0 failed (`tsc`, `eslint`
+- **Test suite green:** 208 passed / 7 skipped / 0 failed (`tsc`, `eslint`
   clean). The on-chain Anchor suite skips gracefully without a validator.
 - **Byte track:** machine-playable practice-skirmish API (`POST`
   `/api/byte/start`, `GET /api/byte/state`, `POST /api/byte/action`) plus
   read-only spectator `/watch/[runId]`; upload doc `docs/BYTE_MANIFEST.md`.
+  Runs persist durably in Netlify Blobs (`src/lib/server/byteStore.ts`), with
+  fail-closed storage errors, retry-safe actions, start rate limiting, and
+  retention cleanup. The production acceptance chain is scripted in
+  `scripts/byteSmoke.mjs` (`pnpm smoke:byte`) but must be re-run after deploy
+  before claiming production proof. Store-backend behavior, local coverage,
+  and baseline smoke evidence: `docs/BYTE_SMOKE.md`.
   See `docs/DEV3PACK_HACKATHON.md` for the submission gate.
 - **Measured performance:** live practice game holds p50/p95 ≈ 16.7ms frame
   times (headless software-rasterized Chrome, 8s sample); the 3D chart

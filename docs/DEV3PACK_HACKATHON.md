@@ -31,9 +31,10 @@ PIR8 is naturally a Main Solana gaming candidate. Additional tracks are conditio
 - Live app: **https://pir8app.netlify.app/** returns HTTP 200.
 - Repository: public at `github.com/thisyearnofear/pir8`.
 - Canonical devnet program: `2TZwkCc8ffz7NGWYF3koXyRm75DHq9VL9kvHxXZu8kLy`.
+- `/proof` page: plain-language on-chain-vs-practice status, program explorer links, and live `getSignaturesForAddress` lookup (honest "no transactions" when RPC returns none; no mock success).
 - The previous README deployment link to `pir8.vercel.app` was stale and has been corrected.
 - No Dev3pack-length demo video was found in the repository.
-- Byte-compatible practice-skirmish API implemented in-window (needs deploy proof): `POST /api/byte/start`, `GET /api/byte/state?runId=`, `POST /api/byte/action`, plus read-only spectator `/watch/[runId]` and upload doc `docs/BYTE_MANIFEST.md`.
+- Byte-compatible practice-skirmish API implemented in-window (needs deploy proof after the durability fix): `POST /api/byte/start`, `GET /api/byte/state?runId=`, `POST /api/byte/action`, plus read-only spectator `/watch/[runId]` and upload doc `docs/BYTE_MANIFEST.md`. Run persistence uses Netlify Blobs in the current revision; see `docs/BYTE_SMOKE.md` for the in-memory baseline failure evidence, local coverage, and post-deploy acceptance steps.
 - The mobile wallet adapter fallback now uses `https://pir8app.netlify.app` (fixed in-window).
 
 ## Submission gate
@@ -50,14 +51,18 @@ PIR8 should only be submitted if all of these are true before the cutoff:
 - [x] The demo video is under 3 minutes and shows real gameplay: `~/Documents/pir8-submission/pir8-demo.mp4` (23.1s, 1280x720, 30fps, 693 frames, ~1.2MB; working copy also at `/tmp/pir8-demo.mp4`) — onboarding → ship select (Snoop) → move → end turns, game live. Frames verified by inspection (start/mid/end). Upload artifact for the submission form; not committed to the repo by design.
 - [x] The README gives a judge a direct live URL, setup-free path, and program/verification details.
   See README “Try it in 30 seconds (no wallet)”.
-- [x] If Byte is claimed, the Byte-compatible API is deployed publicly and proven: start → state → action → completed plus `/watch/[runId]` embeds under `frame-ancestors https://app.bytearena.fun`. Manifest: `docs/BYTE_MANIFEST.md`.
-  Proven 2026-11-28 against production (run `byte_mx0ftngx_vnnno1`): start →
-  state(active, yourTurn) → end_turn → moves 1 → quit →
-  `status: completed, finished: true, winner: AI_…`;
-  `/watch/[runId]` 200 with `Content-Security-Policy: frame-ancestors https://app.bytearena.fun`;
-  `/api/byte/*` returns `Access-Control-Allow-Origin: *`.
-  Known limit: runs live in server memory, so a spectator page only resolves
-  while the serving instance is warm — no persistence layer behind it.
+- [ ] If Byte is claimed, the Byte-compatible API is deployed publicly and proven: start → state → action → completed plus `/watch/[runId]` embeds under `frame-ancestors https://app.bytearena.fun`. Manifest: `docs/BYTE_MANIFEST.md`.
+  Status (2026-11-29): the current revision persists runs durably in
+  Netlify Blobs (`src/lib/server/byteStore.ts`) with idempotent retries,
+  stale-move rejection, fail-closed storage errors, start rate limiting, and
+  retention cleanup; the in-memory 404 bug is root-caused and reproduced 4/5
+  smoke runs against production (`docs/BYTE_SMOKE.md`). The reworked chain is
+  verified locally (7/7 smoke), but **not yet proven on production** — the site
+  is deployed manually, so deploy this revision, re-run `pnpm smoke:byte`, and
+  check `storageBackend: "blobs"` in `/api/byte/state` responses before
+  checking this box. Everything else (CSP
+  frame-ancestors, CORS, spectator page) was verified 2026-11-28 and is
+  unchanged.
 - [ ] No mock transaction success paths are used in the demo.
 
 Edge-flakiness mitigation (shipped 2026-11-28): Netlify's edge answers ~2-10% of cold-cache document requests with its generic static 404 instead of routing to the Next.js handler (confirmed via forced-miss sampling + 404 header capture: no age/cache-status, text/plain 206-byte body). A service worker (`public/sw.js`, registered in `StartupDiagnostics`) now handles top-level navigations only: network-first, one retry on 404/network failure, then last-good cached shell, then a branded retry page. API/POSTs/assets pass through untouched. Verified on prod: SW registers and controls scope `/`, 12/12 forced-miss navigations render the game, Byte chain works through it.

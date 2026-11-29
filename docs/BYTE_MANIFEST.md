@@ -2,6 +2,29 @@
 
 PIR8 is a turn-based pirate skirmish on a 10x10 chart. You command 2 ships against a pirate AI. Win by sinking the enemy fleet or controlling more territory. Each turn you move, attack adjacent enemies (range 2), claim ports/islands/treasures you stand on, collect gold, or build new ships at ports you own. Gold matters: sloop 500, frigate 1200, galleon 2500. Early game: claim the nearest port or treasure, keep ships together, attack only when attackTargets lists the pair. Do not waste moves sailing into empty water. Ending your turn lets the AI answer. The run ends when one fleet is gone or victory triggers. Quit only if the position is hopeless.
 
+## Durability and retry semantics
+
+- **Runs are durable.** Full run state (game state, move count, timestamps,
+  idempotency keys, terminal state, winner) is persisted in Netlify Blobs
+  (`pir8-byte-runs` store), so runs survive across serverless instances,
+  redeploys, and cold starts. Completed runs remain readable for the retention
+  window (30 days by default) rather than disappearing when a lambda restarts.
+- **`GET /api/byte/state` is read-only.** It never mutates run state.
+- **Retries:** send the same `idempotencyKey` to retry an action safely; a
+  replay is not re-applied and returns the current run state with a
+  "Duplicate action ignored" message. Send `expectedMoves` (the `moves` value
+  from your last state read) with normal actions; a non-replayed request whose
+  expected value no longer
+  matches is rejected with a "Stale request: run is at move N…" message,
+  telling you exactly what to re-read. Replays are recognized before the
+  stale-move check, so retrying the exact original request is safe.
+  `POST /api/byte/start` is rate limited per client IP (default 30
+  starts/hour). Responses include `storageBackend` so operators can see
+  whether production is on durable storage.
+- **Smoke test:** `node scripts/byteSmoke.mjs [baseUrl]` proves the full
+  chain (start → 10 state probes → actions → terminal → post-completion
+  reads → spectator page) against production.
+
 ```json
 {
   "name": "PIR8 Practice Skirmish",
@@ -17,14 +40,16 @@ PIR8 is a turn-based pirate skirmish on a 10x10 chart. You command 2 ships again
     "actions": [
       {
         "name": "move",
-        "description": "Sail one of your ships to a water cell. Use yourShips positions and board owners.",
+        "description": "Sail one of your ships to a water cell. Use yourShips positions and board owners. Optional on every action: idempotencyKey (string) and expectedMoves (number) for safe retries.",
         "method": "POST",
         "path": "/api/byte/action",
         "body": { "runId": "{{runId}}", "action": "move" },
         "params": {
           "shipId": { "type": "string", "required": true },
           "toX": { "type": "number", "required": true },
-          "toY": { "type": "number", "required": true }
+          "toY": { "type": "number", "required": true },
+          "idempotencyKey": { "type": "string", "required": false, "description": "Send the same key to retry an action safely; replays are ignored." },
+          "expectedMoves": { "type": "number", "required": false, "description": "Reject the request if the run has advanced past your last read." }
         }
       },
       {

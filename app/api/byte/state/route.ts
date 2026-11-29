@@ -1,9 +1,15 @@
 import { actionJson } from "@/lib/actionsCors";
 import { getByteRun, toByteState } from "@/lib/server/byteRuns";
+import { byteStoreBackend } from "@/lib/server/byteStore";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
+/**
+ * Read-only state probe: no side effects, no writes. Unknown runIds are a
+ * 404 with explanatory JSON; known runs (active or completed) always return
+ * full state.
+ */
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const runId = url.searchParams.get("runId") || url.searchParams.get("run_id") || "";
@@ -13,14 +19,22 @@ export async function GET(request: Request) {
       { status: 400 },
     );
   }
-  const run = getByteRun(runId);
-  if (!run) {
+  try {
+    const run = await getByteRun(runId);
+    if (!run) {
+      return actionJson(
+        { error: `Unknown runId \"${runId}\". Start a run with POST /api/byte/start.`, status: "error" },
+        { status: 404 },
+      );
+    }
+    return actionJson({ ...toByteState(run), storageBackend: byteStoreBackend() });
+  } catch (error) {
+    console.error("[pir8][byte] state storage failure", error);
     return actionJson(
-      { error: `Unknown runId \"${runId}\". Start a run with POST /api/byte/start.`, status: "error" },
-      { status: 404 },
+      { error: "Byte run storage is unavailable. Retry shortly.", status: "error" },
+      { status: 503 },
     );
   }
-  return actionJson(toByteState(run));
 }
 
 export function OPTIONS() {

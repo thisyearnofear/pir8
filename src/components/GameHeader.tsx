@@ -1,7 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Eye, Radio, Share2, Trophy, Volume2, VolumeX } from "lucide-react";
+import Link from "next/link";
+import { Eye, Link2, Radio, Share2, Trophy, Volume2, VolumeX } from "lucide-react";
 import { useSafeWallet } from "@/components/SafeWalletProvider";
 import { useSoundEffects } from "@/hooks/useSoundEffects";
 
@@ -63,6 +64,15 @@ export default function GameHeader({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/proof"
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-[var(--p8-radius)] border border-[var(--p8-brass-line)] bg-[var(--p8-deep)] px-3 py-2 text-sm font-bold text-[var(--p8-vellum-dim)] transition hover:border-[var(--p8-brass)] hover:text-[var(--p8-vellum)] focus-visible:outline-2 focus-visible:outline-[var(--p8-lamp)]"
+            aria-label="Solana devnet proof"
+          >
+            <Link2 size={16} strokeWidth={1.5} />
+            <span className="hidden sm:inline">On-chain proof</span>
+          </Link>
+
           <button
             onClick={onSpectatorMode}
             className="inline-flex min-h-[40px] items-center gap-2 rounded-[var(--p8-radius)] border border-[var(--p8-brass-line)] bg-[var(--p8-deep)] px-3 py-2 text-sm font-bold text-[var(--p8-vellum-dim)] transition hover:border-[var(--p8-brass)] hover:text-[var(--p8-vellum)] focus-visible:outline-2 focus-visible:outline-[var(--p8-lamp)]"
