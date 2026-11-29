@@ -202,8 +202,8 @@ export function MobileGameLayout({
               onShipClick(selectedShip);
             }
           }}
-          fleetCount={currentPlayer?.ships.filter((s) => s.health > 0).length ?? 0}
-          territoryCount={currentPlayer?.controlledTerritories.length ?? 0}
+          fleetCount={isSpectator ? allShips.length : (currentPlayer?.ships.filter((s) => s.health > 0).length ?? 0)}
+          territoryCount={isSpectator ? gameState.players.reduce((n, p) => n + (p.controlledTerritories?.length ?? 0), 0) : (currentPlayer?.controlledTerritories.length ?? 0)}
           isMyTurn={isMyTurn}
           onEndTurn={() => {
             Haptic.heavy();

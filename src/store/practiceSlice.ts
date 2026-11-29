@@ -179,6 +179,9 @@ export const createPracticeSlice: StateCreator<
         const helm = savedGame.players?.[savedGame.currentPlayerIndex];
         if (helm?.publicKey?.startsWith("AI_")) {
           setTimeout(() => get().processAITurn(), 600);
+        } else {
+          // Helm is already yours: restart the decision clock.
+          get().startTurn();
         }
         return true;
       }
@@ -215,6 +218,8 @@ export const createPracticeSlice: StateCreator<
           : `⚔️ Practice mode started! Defeat ${difficulty} AI opponent!`,
       });
       setTimeout(() => set({ showMessage: null }), 3000);
+      // Fresh chart, your helm, your clock.
+      get().startTurn();
       return true;
     } catch (error) {
       console.error("Failed to start practice game:", error);
@@ -250,6 +255,8 @@ export const createPracticeSlice: StateCreator<
         scannedCoordinates: currentScanned,
       });
 
+      // The helm leaves: stop the decision clock until it returns.
+      get().stopTurnTimer();
       setTimeout(() => get().processAITurn(), 1000);
       return true;
     }
@@ -293,6 +300,7 @@ export const createPracticeSlice: StateCreator<
       savePracticeGame(advancedState);
       set({ gameState: advancedState });
 
+      get().stopTurnTimer();
       setTimeout(() => get().processAITurn(), 1000);
       return true;
     }
@@ -331,6 +339,7 @@ export const createPracticeSlice: StateCreator<
       savePracticeGame(advancedState);
       set({ gameState: advancedState });
 
+      get().stopTurnTimer();
       setTimeout(() => get().processAITurn(), 1000);
       return true;
     }
@@ -353,6 +362,7 @@ export const createPracticeSlice: StateCreator<
       selectedShipId: null,
     });
 
+    get().stopTurnTimer();
     setTimeout(() => get().processAITurn(), 1000);
     return true;
   },
@@ -493,12 +503,17 @@ export const createPracticeSlice: StateCreator<
         const baseDelay = isAIvsAIMode ? 800 : 1500;
         const adjustedDelay = baseDelay / playbackSpeed;
         setTimeout(() => get().processAITurn(), adjustedDelay);
+      } else if (!isAIvsAIMode) {
+        // Helm is yours again in a skirmish: restart the decision clock so
+        // the speed bonus is measured, not stuck at 00s.
+        get().startTurn();
       }
     }
   },
 
   exitPracticeMode: () => {
     savePracticeGame(null);
+    get().stopTurnTimer();
     set({
       gameState: null,
       gameMode: "on-chain",
@@ -538,6 +553,8 @@ export const createPracticeSlice: StateCreator<
         eventLog: demoGame.eventLog || [],
       };
 
+      // No human helm in a demo: make sure no decision clock is ticking.
+      get().stopTurnTimer();
       set({
         gameState: activeGame,
         gameMode: "practice",

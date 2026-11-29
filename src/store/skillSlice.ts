@@ -30,6 +30,10 @@ export const createSkillSlice: StateCreator<
       }
     }, 100);
 
+    // A UI ticker must never hold a process open (tests, SSR): unref where
+    // the runtime supports it. Browsers ignore the missing method.
+    (interval as unknown as { unref?: () => void }).unref?.();
+
     set({ timerInterval: interval as any });
   },
 

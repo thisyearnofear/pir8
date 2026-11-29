@@ -3,6 +3,7 @@
 import { Ship } from "../types/game";
 import { GameBalance } from "../lib/gameBalance";
 import { Icon, type IconName } from "@/components/ui/Icon";
+import { wasRecentTouchEnd } from "@/hooks/useMobileOptimized";
 
 interface ShipActionModalProps {
   ship: Ship;
@@ -90,10 +91,18 @@ export default function ShipActionModal({
     onClose();
   };
 
+  // z-[60]: orders sit above the coach/tutorial layers (both z-50), so a
+  // stacked tutorial backdrop can never swallow helm taps.
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70"
-      onClick={onClose}
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70"
+      onClick={() => {
+        // Touch taps fire touchend (opens the panel) and then a synthesized
+        // ghost click at the same point — which lands on this backdrop and
+        // would instantly close what the tap just opened. Swallow it.
+        if (wasRecentTouchEnd()) return;
+        onClose();
+      }}
       role="dialog"
       aria-modal="true"
       aria-label={`${ship.type} orders`}

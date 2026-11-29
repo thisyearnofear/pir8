@@ -71,20 +71,12 @@ export default function DamagePreview({
   const willDestroy = defenderHealthAfter === 0;
   const damagePercent = Math.round((baseDamage / defender.health) * 100);
 
-  // Calculate counterattack (if defender survives and is adjacent)
-  const counterResult = !willDestroy
-    ? GameBalance.calculateCombatDamage(
-        defender.type,
-        attacker.type,
-        defenderHealthAfter,
-        attackerStats.defense,
-        turnNumber,
-        false
-      )
-    : { damage: 0, isCritical: false };
-  const counterDamage = counterResult.damage;
-  const attackerHealthAfter = Math.max(0, attacker.health - counterDamage);
-  const willBeDestroyed = attackerHealthAfter === 0;
+  // Engine truth: attacks deal one-way damage — there is NO return fire in
+  // this build (round-3 playtesters waited for a counterattack the engine
+  // never dealt, because this panel promised one). Keep the panel honest:
+  // your ship takes no damage from striking.
+  void defenderHealthAfter;
+  void attackerStats;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
@@ -174,56 +166,38 @@ export default function DamagePreview({
               </div>
             </div>
 
-            {/* Counter Attack */}
-            {!willDestroy && counterDamage > 0 && (
-              <>
-                <div className="border-t border-[var(--p8-brass-line)] pt-3">
-                  <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--p8-lamp)]">
-                    Counterattack Expected
-                  </p>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-[var(--p8-vellum-dim)]">Counter damage:</span>
-                  <span className="text-lg font-bold text-[var(--p8-lamp)]">~{counterDamage}</span>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-[var(--p8-vellum-dim)]">Your ship after:</span>
-                  <div className="flex items-center gap-2">
-                    <HealthBar current={attackerHealthAfter} max={attacker.maxHealth} size="sm" />
-                    <span className={`flex items-center gap-1 text-sm font-bold ${willBeDestroyed ? 'text-[var(--p8-threat)]' : 'text-[var(--p8-vellum-dim)]'}`}>
-                      {willBeDestroyed && <Icon name="skull" size={14} />}
-                      {willBeDestroyed ? 'DESTROYED' : `${attackerHealthAfter} HP`}
-                    </span>
-                  </div>
-                </div>
-              </>
-            )}
+            {/* Return fire: none in this build — the engine deals one-way
+                damage on attack. Say so plainly so nobody braces for a
+                counterattack that never comes. */}
+            <div className="border-t border-[var(--p8-brass-line)] pt-3">
+              <p className="mb-1 text-xs font-bold uppercase tracking-wider text-[var(--p8-signal)]">
+                No return fire
+              </p>
+              <p className="text-xs text-[var(--p8-vellum-dim)]">
+                Your {attacker.type} takes no damage from striking.
+              </p>
+            </div>
           </div>
         </div>
 
-        {/* Risk Assessment */}
+        {/* Risk Assessment — one-way damage only, so the worst case is a
+            light skirmish, never losing your ship to return fire. */}
         <div className={`mb-4 rounded-[var(--p8-radius)] border p-2 text-center ${
           willDestroy ? 'border-[var(--p8-signal)] bg-[var(--p8-ink)]' :
-          willBeDestroyed ? 'border-[var(--p8-threat)] bg-[var(--p8-ink)]' :
           damagePercent > 50 ? 'border-[var(--p8-lamp)] bg-[var(--p8-ink)]' :
           'border-[var(--p8-brass-line)] bg-[var(--p8-ink)]'
         }`}>
           <p className={`flex items-center justify-center gap-2 text-sm font-semibold ${
             willDestroy ? 'text-[var(--p8-signal)]' :
-            willBeDestroyed ? 'text-[var(--p8-threat)]' :
             damagePercent > 50 ? 'text-[var(--p8-lamp)]' :
             'text-[var(--p8-vellum-dim)]'
           }`}>
             {willDestroy ? (
               <><Icon name="check" size={15} /> High chance of victory!</>
-            ) : willBeDestroyed ? (
-              <><Icon name="close" size={15} /> You will lose this fight!</>
             ) : damagePercent > 50 ? (
-              'Risky - significant damage dealt'
+              'Heavy hit — and you take nothing back'
             ) : (
-              'Light skirmish'
+              'Light skirmish — safe to strike'
             )}
           </p>
         </div>

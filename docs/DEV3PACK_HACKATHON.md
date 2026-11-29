@@ -135,6 +135,38 @@ AI demo with 12+ entries from both captains with scores); the round-2
 - New `tests/unit/poison-save.test.ts` pins the resume validation and
 the occupied-cell rule. Suite: 184/185 (one pre-existing probabilistic
 `simulationBalance` flake, green in isolation).
+
+## Round-3 playtest addendum (mobile orders soft-lock + second-order bar/log fixes)
+
+- PROVEN on a real iPhone-12 touch emulation: tapping a ship fired the full
+tap chain (`touchstart→touchend→TAP→cell→wrap→ship`) but the orders panel
+flashed and died — the browser's synthesized ghost click landed on the
+fresh backdrop and instantly closed what the tap had just opened.
+`useMobileOptimized` now records every `touchend` in a shared guard
+(`noteTouchEnd`/`wasRecentTouchEnd`, 600ms) and `ShipActionModal`'s
+backdrop swallows clicks inside that window — taps open orders, deliberate
+backdrop taps 10s later still close. Verified live: modal opens AND stays
+(1/1 dialogs after 3s), full touch flow Move→destination executes
+("sloop moved to 0,0").
+- Same pass fixed a real long-press crash found beside the ghost: the timer
+read `e.currentTarget` after React nulled it (`Cannot read properties of
+null`). The target is now captured at `touchstart`.
+- Supremacy "starting above goal": the bar filled `ratio/goal`, so a 50%
+share rendered 77% full at kickoff. Bars now show the TRUE share with a
+goal tick — filling past the tick is what wins.
+- Return-fire clarity: the engine deals one-way damage (no counterattack),
+but DamagePreview promised a "Counterattack Expected ~X". The panel now
+says plainly "No return fire — your ship takes no damage from striking".
+- Log attribution: attacks never reached the log book (only movement pushed
+`eventLog`) and the message was an anonymous damage number. Combat now
+pushes `ship_attacked` events reading "sloop → frigate: 45 damage!".
+- First-click-eaten: the tutorial backdrop dismissed on any outside tap,
+swallowing the tap the board never saw. The backdrop is no longer
+dismissive — Finish/Skip explicitly, every tap counts.
+- Full game proven to victory: `tests/unit/round3-victory.test.ts` sinks a
+fleet end to end (fleet-dominance win) and pins the 50/50 kickoff math.
+`tests/unit/ghost-click.test.ts` pins the guard arm/lapse. Gate: tsc
+clean, eslint clean, design contract holds (45 surfaces), 189/189 unit.
 - Same commit also ships the ruthless-UX pass: player-words copy (no
 "preview data"/"blockchain fees"/"game id"), tutorial names the three
 win paths, first visit lands on Watch An Ambush, and the observer panel

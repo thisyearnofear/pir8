@@ -92,7 +92,12 @@ export default function VictoryProgress({
       className="mb-3 grid grid-cols-3 gap-2 rounded-lg border border-white/10 bg-slate-950/70 px-3 py-2"
     >
       {paths.map((p) => {
-        const pct = Math.round(Math.min(1, p.ratio / p.goal) * 100);
+        // Bar width is the TRUE share (0-100%), never ratio/goal — the old
+        // math filled Supremacy to 77% at kickoff (50% share / 65% goal)
+        // and playtesters read it as "starting above goal". A tick marks
+        // the goal line; filling past the tick is what wins.
+        const pct = Math.round(Math.min(1, p.ratio) * 100);
+        const goalPct = p.id === "riches" ? 100 : Math.round(p.goal * 100);
         const isLeader = p.id === leaderId && p.ratio > 0;
         return (
           <div key={p.id} className="min-w-0">
@@ -105,7 +110,7 @@ export default function VictoryProgress({
                 <Icon name={p.icon} size={12} /> {p.label}
               </span>
               <span className="font-mono text-slate-400">
-                {pct}%<span className="text-slate-600"> of {p.goalLabel} goal</span>
+                {Math.round(p.ratio * 100)}%<span className="text-slate-600"> · goal {p.goalLabel}</span>
               </span>
             </div>
             <div
@@ -114,7 +119,7 @@ export default function VictoryProgress({
               aria-valuemin={0}
               aria-valuemax={100}
               aria-label={`${p.label} victory progress`}
-              className="h-1.5 overflow-hidden rounded-full bg-slate-700/60"
+              className="relative h-1.5 overflow-visible rounded-full bg-slate-700/60"
             >
               <div
                 className={`h-full rounded-full transition-all ${
@@ -122,6 +127,14 @@ export default function VictoryProgress({
                 }`}
                 style={{ width: `${pct}%` }}
               />
+              {p.id !== "riches" && (
+                <div
+                  aria-hidden
+                  title={`Goal ${p.goalLabel}`}
+                  className="absolute top-[-2px] h-[10px] w-[2px] bg-white/80"
+                  style={{ left: `${goalPct}%` }}
+                />
+              )}
             </div>
           </div>
         );

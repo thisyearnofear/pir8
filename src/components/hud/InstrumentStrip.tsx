@@ -232,7 +232,7 @@ export function InstrumentStrip({
           content={
             isSpectator
               ? "AI demonstration — both fleets are commanded by AI"
-              : "Local practice game — connect a wallet for on-chain battles"
+              : "Local training waters — connect a wallet for ranked battles"
           }
           position="bottom"
         >

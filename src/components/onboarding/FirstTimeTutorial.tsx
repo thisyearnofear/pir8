@@ -112,11 +112,11 @@ export function FirstTimeTutorial({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/70"
-        onClick={handleSkip}
-      />
+      {/* Backdrop is NOT dismissive: round-3 playtesters lost their very
+          first tap to it (tap outside the card skipped the tutorial AND was
+          eaten by the overlay, so the board never saw it). Finish or Skip
+          explicitly — every tap counts. */}
+      <div className="absolute inset-0 bg-black/70" />
 
       {/* Tutorial Modal */}
       <div

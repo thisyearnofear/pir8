@@ -7,6 +7,26 @@ interface TouchPosition {
   y: number;
 }
 
+// Last time ANY tap-target touch sequence ended (touchend). Overlay
+// backdrops consult this to swallow the browser's synthesized ghost click,
+// which otherwise lands on a just-opened overlay and instantly closes it
+// (round-3 playtest: mobile ship taps opened orders, then the ghost click
+// on the backdrop closed them — selection worked, the panel never stayed).
+// Module-level so every hook instance — cells and backdrops — shares it.
+let lastTouchEndAt = 0;
+
+/** True when called within `windowMs` of a touchend — i.e. this click is
+ * almost certainly the ghost synthesized after a touch tap, not a finger. */
+export function wasRecentTouchEnd(windowMs = 600): boolean {
+  return Date.now() - lastTouchEndAt < windowMs;
+}
+
+/** Record a finished touch sequence. Called by the touch pipeline
+ * (onTouchEnd below); exported so tests can arm the guard deterministically. */
+export function noteTouchEnd(): void {
+  lastTouchEndAt = Date.now();
+}
+
 interface UseMobileOptimizedProps {
   onTap?: (element: HTMLElement) => void;
   onLongPress?: (element: HTMLElement) => void;
@@ -39,13 +59,16 @@ export const useMobileOptimized = ({
     onTouchStart: useCallback((e: React.TouchEvent<HTMLElement>) => {
       const touch = e.touches[0];
       if (!touch) return;
-      
+
       touchStartPos.current = { x: touch.clientX, y: touch.clientY };
-      
+
       if (onLongPress) {
+        // Capture the target now: React nulls currentTarget after dispatch,
+        // so reading it in the timer threw on every long-press.
+        const target = e.currentTarget;
         longPressTimer.current = setTimeout(() => {
           triggerHaptic('medium');
-          onLongPress(e.currentTarget);
+          onLongPress(target);
         }, 500);
       }
 
@@ -70,6 +93,8 @@ export const useMobileOptimized = ({
     }, []),
 
     onTouchEnd: useCallback((e: React.TouchEvent<HTMLElement>) => {
+      // Every finished touch arms the ghost-click guard for backdrops.
+      noteTouchEnd();
       if (!touchStartPos.current) return;
 
       if (longPressTimer.current) {

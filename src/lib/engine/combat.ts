@@ -122,13 +122,29 @@ export class CombatEngine {
       consecutiveAttacks: targetDestroyed ? 0 : targetPlayer.consecutiveAttacks,
     };
 
-    let message = `⚔️ ${isCritical ? "💥 CRITICAL! " : ""}${damage} damage!`;
-    if (targetDestroyed) message += " Enemy ship destroyed!";
+    // Attribution first: who hit whom with what — the log book reads as a
+    // story ("Your sloop → enemy frigate"), not an anonymous damage number
+    // (round-3: "log attribution" — nobody could tell whose hit was whose).
+    const attackerLabel = `${attackerShip.type}`;
+    const defenderLabel = `${targetShip.type}`;
+    let message = `⚔️ ${attackerLabel} → ${defenderLabel}: ${isCritical ? "💥 CRITICAL " : ""}${damage} damage!`;
+    if (targetDestroyed) message += ` ${defenderLabel} destroyed!`;
     if (isMomentumHit) message += " (Momentum +25%)";
+
+    const attackEvent = {
+      id: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      type: "ship_attacked" as const,
+      playerId: currentPlayer.publicKey,
+      turnNumber: gameState.turnNumber,
+      timestamp: Date.now(),
+      description: message,
+      data: { shipId, targetShipId, damage, isCritical, targetDestroyed },
+    };
 
     const updatedGameState = {
       ...gameState,
       players: updatedPlayers,
+      eventLog: [...gameState.eventLog, attackEvent].slice(-10),
     };
 
     return {
