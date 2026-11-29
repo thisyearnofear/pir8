@@ -160,7 +160,7 @@ export default function SpectatorView({
                     <span className="font-[var(--font-instrument)] text-[var(--p8-vellum)]">{id}</span>
                   </div>
                   <span className="font-[var(--font-instrument)] text-[11px] text-[var(--p8-vellum-mute)]">
-                    4 players • Turn 23
+                    4 players • Round 23
                   </span>
                 </button>
               ))}
@@ -268,7 +268,7 @@ export default function SpectatorView({
             <span className="font-[var(--font-instrument)] text-[var(--p8-signal)]">{gameState.gameId}</span>
           </span>
           <span className="text-[var(--p8-vellum-dim)]">
-            Turn: <span className="font-[var(--font-instrument)] text-[var(--p8-vellum)]">{gameState.turnNumber}</span>
+            Round: <span className="font-[var(--font-instrument)] text-[var(--p8-vellum)]">{gameState.turnNumber}</span>
           </span>
           <span className="text-[var(--p8-vellum-dim)]">
             Players:{" "}
@@ -313,7 +313,7 @@ export default function SpectatorView({
                     className="rounded-[var(--p8-radius)] bg-[var(--p8-ink)] p-2 text-xs"
                   >
                     <span className="font-[var(--font-instrument)] text-[var(--p8-vellum-mute)]">
-                      Turn {event.turnNumber}:
+                      Round {event.turnNumber}:
                     </span>
                     <p className="mt-1 text-[var(--p8-vellum-dim)]">{event.description}</p>
                   </div>

@@ -70,6 +70,21 @@ describe("poisoned practice saves", () => {
     expect(state.showMessage || "").toMatch(/Resumed your practice battle/);
   });
 
+
+  it("discards a completed save without calling it corrupt", () => {
+    const game: any = PirateGameManager.createPracticeGame(makeHuman("guest_done"), "pirate");
+    game.gameStatus = "completed";
+    game.winner = "guest_done";
+    window.localStorage.setItem("pir8_practice_game_v2", JSON.stringify(game));
+
+    const ok = usePirateGameStore.getState().startPracticeGame(makeHuman("guest_done"), "pirate");
+    const state = usePirateGameStore.getState();
+    expect(ok).toBe(true);
+    expect(state.gameState?.gameStatus).toBe("active");
+    expect(state.showMessage || "").not.toMatch(/Old chart was unreadable/);
+    expect(state.showMessage || "").toMatch(/Practice mode started/);
+  });
+
   it("rejects moves onto occupied cells with a reason", () => {
     const game: any = PirateGameManager.createPracticeGame(makeHuman("guest_z"), "pirate");
     game.gameStatus = "active";
@@ -77,6 +92,7 @@ describe("poisoned practice saves", () => {
     const ai = game.players.find((p: any) => p.publicKey.startsWith("AI_"));
     // Stack the AI lurker onto the human lead ship's cell.
     ai.ships[0].position = { ...human.ships[0].position };
+    game.gameMap.cells[human.ships[0].position.x][human.ships[0].position.y].type = "water";
     const action: any = {
       id: "occ",
       gameId: game.gameId,

@@ -1,4 +1,5 @@
 import { GameState, Player } from "../../types/game";
+import { GameBalance } from "../gameBalance";
 
 export class VictoryEngine {
   static checkGameEnd(gameState: GameState): {
@@ -6,7 +7,11 @@ export class VictoryEngine {
     winner: Player | null;
     updatedGameState: GameState;
   } {
-    const MAX_TURNS = 35;
+    if (gameState.gameStatus === "completed") {
+      const winner = gameState.players.find((p) => p.publicKey === gameState.winner) || null;
+      return { isGameOver: true, winner, updatedGameState: gameState };
+    }
+
     const activePlayers = gameState.players.filter(
       (p) => p.isActive && p.ships.some((s) => s.health > 0),
     );
@@ -30,7 +35,23 @@ export class VictoryEngine {
       return { isGameOver: true, winner: null, updatedGameState };
     }
 
-    if (gameState.turnNumber >= MAX_TURNS) {
+    for (const player of activePlayers) {
+      const victory = GameBalance.checkVictoryConditions(
+        player,
+        gameState.players,
+        gameState.gameMap,
+      );
+      if (victory.hasWon) {
+        const updatedGameState: GameState = {
+          ...gameState,
+          gameStatus: "completed" as const,
+          winner: player.publicKey,
+        };
+        return { isGameOver: true, winner: player, updatedGameState };
+      }
+    }
+
+    if (gameState.turnNumber >= GameBalance.MATCH_RULES.maxRounds) {
       const winner = this.determineWinnerByScore(gameState.players, gameState);
       const updatedGameState: GameState = {
         ...gameState,
@@ -38,29 +59,6 @@ export class VictoryEngine {
         winner: winner?.publicKey,
       };
       return { isGameOver: true, winner, updatedGameState };
-    }
-
-    const totalTerritories = gameState.players.reduce(
-      (sum, p) => sum + p.controlledTerritories.length,
-      0,
-    );
-
-    if (totalTerritories > 0) {
-      for (const player of gameState.players) {
-        const territoryPercent =
-          player.controlledTerritories.length / totalTerritories;
-        if (
-          territoryPercent >= 0.75 &&
-          player.ships.some((s) => s.health > 0)
-        ) {
-          const updatedGameState: GameState = {
-            ...gameState,
-            gameStatus: "completed" as const,
-            winner: player.publicKey,
-          };
-          return { isGameOver: true, winner: player, updatedGameState };
-        }
-      }
     }
 
     return { isGameOver: false, winner: null, updatedGameState: gameState };
@@ -73,7 +71,7 @@ export class VictoryEngine {
     if (players.length === 0) return null;
 
     const turnNumber = gameState?.turnNumber || 0;
-    const isSuddenDeath = turnNumber >= 40;
+    const isSuddenDeath = turnNumber >= GameBalance.MATCH_RULES.suddenDeathRound;
     const avgTerritories =
       players.reduce((sum, p) => sum + p.controlledTerritories.length, 0) /
       players.length;

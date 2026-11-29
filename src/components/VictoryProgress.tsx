@@ -32,11 +32,7 @@ export default function VictoryProgress({
       currentPlayer.controlledTerritories,
       gameState.gameMap,
     );
-    const totalTerritory = gameState.players.reduce(
-      (total, p) =>
-        total + GameBalance.calculateTerritoryScore(p.controlledTerritories, gameState.gameMap),
-      0,
-    );
+    const totalTerritory = GameBalance.calculateTotalTerritoryScore(gameState.gameMap);
 
     const playerFleet = GameBalance.calculateFleetPower(currentPlayer.ships);
     const totalFleet = gameState.players.reduce(

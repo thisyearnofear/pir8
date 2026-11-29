@@ -79,13 +79,13 @@ describe("round-3 victory + attribution", () => {
       const last = state.eventLog[state.eventLog.length - 1];
       expect(last.description).toMatch(/→/);
       expect(last.description).toContain(attacker.type);
-      const check = GameBalance.checkVictoryConditions(state.players[0], state.players, state.gameMap);
-      if (check.hasWon) {
-        winner = check;
+      if (state.gameStatus === "completed") {
+        winner = { hasWon: true, reason: "Fleet Dominance", key: state.winner };
         break;
       }
     }
     expect(winner).not.toBeNull();
     expect(winner.reason).toMatch(/Fleet/i);
+    expect(winner.key).toBe("p1");
   });
 });

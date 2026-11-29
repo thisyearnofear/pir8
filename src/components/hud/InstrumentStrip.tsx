@@ -211,7 +211,7 @@ export function InstrumentStrip({
       {/* TURN — position in the log and the size of the fleet action. */}
       <div className="p8-cluster p8-stow-sm">
         <div className="p8-cell">
-          <span className="p8-label">Turn</span>
+          <span className="p8-label">Round</span>
           <span className="p8-value" style={{ fontSize: 'var(--p8-fs-sm)' }}>
             {turnNumber}
           </span>

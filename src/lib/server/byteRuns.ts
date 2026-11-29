@@ -231,7 +231,7 @@ function runByteAction(
       run.gameState = PirateGameManager.advanceTurn(gs);
       run.moves += 1;
       run.updatedAt = Date.now();
-      run.lastMessage = "Turn passed.";
+      run.lastMessage = "Round passed.";
       settleAiTurns(run);
       return { ok: true, message: run.lastMessage , changed: true };
     }
@@ -256,7 +256,9 @@ function runByteAction(
     return { ok: false, message: result.message || "Illegal move.", changed: false };
   }
   // Human action landed: advance past human, then let AI answer.
-  run.gameState = PirateGameManager.advanceTurn(result.updatedGameState);
+  run.gameState = result.updatedGameState.gameStatus === "completed"
+    ? result.updatedGameState
+    : PirateGameManager.advanceTurn(result.updatedGameState);
   settleAiTurns(run);
   run.moves += 1;
   run.updatedAt = Date.now();

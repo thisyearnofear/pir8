@@ -160,6 +160,7 @@ export function MobileGameLayout({
           selectedShipId={selectedShipId || undefined}
           currentPlayerPK={currentPlayerPK}
           scannedCoordinates={scannedCoordinates}
+          turnNumber={gameState.turnNumber}
         />
 
         {/* AI Reasoning Panel (Slide-out) */}

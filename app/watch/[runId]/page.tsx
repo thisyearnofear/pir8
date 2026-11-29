@@ -38,7 +38,7 @@ export default function WatchRunPage() {
         if (!alive) return;
         if (res.ok) {
           setState(json);
-          setNote(json.finished ? "Skirmish complete." : `Turn ${json.turnNumber} · Move ${json.moves}`);
+          setNote(json.finished ? "Skirmish complete." : `Round ${json.turnNumber} · Move ${json.moves}`);
         } else {
           setNote(json.error || "Run not found.");
         }

@@ -9,6 +9,7 @@ import { GameBalance } from "../lib/gameBalance";
 import TerritoryTooltip from "./TerritoryTooltip";
 import { useMobileOptimized } from "@/hooks/useMobileOptimized";
 import { buildVisibilityProjection } from "@/lib/visibility";
+import { buildCellAriaLabel } from "@/lib/cellAccessibility";
 import dynamic from "next/dynamic";
 import type { ChartCell, ChartShip } from "./chart/ChartStage";
 
@@ -38,6 +39,7 @@ interface PirateMapProps {
   spectatorMode?: "public" | "omniscient";
   /** 0..1 — how much of the turn remains. Drives the lantern. Defaults to full. */
   turnProgress?: number;
+  turnNumber?: number;
 }
 
 const shipLabels: Record<ShipType, string> = {
@@ -128,6 +130,7 @@ export default function PirateMap({
   revealedCoordinates = [],
   spectatorMode = "public",
   turnProgress = 1,
+  turnNumber = 0,
 }: PirateMapProps) {
   const [hoveredCoordinate, setHoveredCoordinate] = useState<string | null>(null);
   const [tooltipPosition, setTooltipPosition] = useState({ x: 0, y: 0 });
@@ -393,20 +396,21 @@ export default function PirateMap({
     return { isMoveOption, isAttackOption, isThreatened, targetShip };
   };
 
-  const getDamagePreview = (targetShip?: Ship): number | null => {
+  const getDamagePreview = (targetShip?: Ship): string | null => {
     if (!selectedShip || !targetShip) return null;
     const distance = PirateGameManager.calculateDistance(
       selectedShip.position,
       targetShip.position,
     );
-    const attackerStrength = GameBalance.SHIP_BALANCE[selectedShip.type].strength;
-    const defenderStrength = GameBalance.SHIP_BALANCE[targetShip.type].strength;
-    const healthMultiplier = selectedShip.health / 100;
-    const distancePenalty = Math.max(0, (distance - 1) * 0.2);
-    const distanceMultiplier = Math.max(0.1, 1.0 - distancePenalty);
-    const baseDamage = attackerStrength * 40 * healthMultiplier * distanceMultiplier;
-    const defenseReduction = targetShip.defense * (defenderStrength / 10);
-    return Math.max(5, Math.floor(baseDamage - defenseReduction));
+    const range = GameBalance.calculateCombatDamageRange({
+      attackerType: selectedShip.type,
+      defenderType: targetShip.type,
+      attackerHealth: selectedShip.health,
+      defenderDefense: targetShip.defense,
+      turnNumber,
+      distance,
+    });
+    return range.min === range.max ? `${range.min}` : `${range.min}-${range.max}`;
   };
 
   const getCellContent = (coordinate: string) => {
@@ -604,23 +608,19 @@ export default function PirateMap({
             const isFogged = intelState === "hidden";
             const cellData = getCellAt(coordinate);
 
-            const cellAriaLabel = (() => {
-              const parts: string[] = [`Cell ${coordinate}`];
-              const shipHere = getShipAtPosition(coordinate);
-              if (shipHere) {
-                const owner = isMyShip(shipHere) ? "your" : "enemy";
-                parts.push(`${owner} ${shipHere.type}, ${shipHere.health} of ${shipHere.maxHealth} HP`);
-              }
-              if (cellData?.type && cellData.type !== "water") parts.push(cellData.type);
-              if (cellData?.owner) parts.push(cellData.owner === currentPlayerPK ? "controlled by you" : "enemy controlled");
-              if (isFogged) parts.push("hidden");
-              else if (isStale) parts.push("stale intel");
-              else if (isScanned) parts.push("scanned");
-              if (tacticalState.isMoveOption) parts.push("move available");
-              if (tacticalState.isAttackOption) parts.push(`attack available${damagePreview ? `, estimated damage ${damagePreview}` : ""}`);
-              if (tacticalState.isThreatened && !tacticalState.isMoveOption && !tacticalState.isAttackOption) parts.push("threatened");
-              return parts.join(", ");
-            })();
+            const shipHere = getShipAtPosition(coordinate);
+            const cellAriaLabel = buildCellAriaLabel({
+              coordinate,
+              ship: shipHere,
+              isOwnShip: shipHere ? isMyShip(shipHere) : false,
+              cell: visibility.getVisibleCell(coordinate),
+              intelState,
+              currentPlayerPK,
+              isMoveOption: tacticalState.isMoveOption,
+              isAttackOption: tacticalState.isAttackOption,
+              damagePreview,
+              isThreatened: tacticalState.isThreatened,
+            });
 
             return (
               <div

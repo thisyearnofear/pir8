@@ -3,7 +3,7 @@
 import { Ship } from "../types/game";
 import { GameBalance } from "../lib/gameBalance";
 import { Icon, type IconName } from "@/components/ui/Icon";
-import { wasRecentTouchEnd } from "@/hooks/useMobileOptimized";
+import { useMobileOptimized, wasRecentTouchEnd } from "@/hooks/useMobileOptimized";
 
 interface ShipActionModalProps {
   ship: Ship;
@@ -69,6 +69,7 @@ export default function ShipActionModal({
   aiMode = false,
   aiChosenAction = null,
 }: ShipActionModalProps) {
+  const { isMobile } = useMobileOptimized();
   if (!isOpen) return null;
 
   const healthPercent = (ship.health / ship.maxHealth) * 100;
@@ -95,7 +96,7 @@ export default function ShipActionModal({
   // stacked tutorial backdrop can never swallow helm taps.
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70"
+      className={`fixed inset-0 z-[60] flex justify-center ${isMobile ? "items-end bg-black/35" : "items-center bg-black/70"}`}
       onClick={() => {
         // Touch taps fire touchend (opens the panel) and then a synthesized
         // ghost click at the same point — which lands on this backdrop and
@@ -108,7 +109,7 @@ export default function ShipActionModal({
       aria-label={`${ship.type} orders`}
     >
       <div
-        className="mx-4 w-full max-w-sm rounded-[var(--p8-radius)] border border-[var(--p8-brass-line)] bg-[var(--p8-deep)] p-5 shadow-[0_2px_8px_rgba(0,0,0,.45)]"
+        className={`w-full rounded-[var(--p8-radius)] border border-[var(--p8-brass-line)] bg-[var(--p8-deep)] p-5 shadow-[0_2px_8px_rgba(0,0,0,.45)] ${isMobile ? "mx-0 max-h-[68vh] max-w-none overflow-y-auto rounded-b-none border-x-0 border-b-0" : "mx-4 max-w-sm"}`}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -153,7 +154,7 @@ export default function ShipActionModal({
         {/* Ship Stats */}
         <div className="mb-4 flex justify-center gap-4 font-[var(--font-instrument)] text-[11px] uppercase tracking-[0.1em] text-[var(--p8-vellum-dim)]">
           <span className="inline-flex items-center gap-1">
-            <Icon name="attack" size={13} /> ATK {ship.attack}
+            <Icon name="attack" size={13} /> PWR ×{GameBalance.SHIP_BALANCE[ship.type].strength}
           </span>
           <span className="inline-flex items-center gap-1">
             <Icon name="shield" size={13} /> DEF {ship.defense}
@@ -165,6 +166,10 @@ export default function ShipActionModal({
             <Icon name="move" size={13} /> SPD {ship.speed}
           </span>
         </div>
+
+        <p className="mb-4 text-center text-xs leading-relaxed text-[var(--p8-vellum-dim)]">
+          Damage scales with ship class, hull health, range, and momentum. Attacks are one-way — no return fire — but the enemy answers on its turn. Criticals: 15% for double damage.
+        </p>
 
         {/* Actions Grid */}
         <div className="grid grid-cols-2 gap-3">

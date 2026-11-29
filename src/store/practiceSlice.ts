@@ -119,6 +119,10 @@ const loadSavedPracticeGame = () => {
       lastLoadInvalid = false;
       if (!saved) return null;
       const parsed = JSON.parse(saved);
+      if (parsed?.gameStatus === "completed") {
+        localStorage.removeItem(PRACTICE_GAME_STORAGE_KEY);
+        return null;
+      }
       if (!isUsablePracticeSave(parsed)) {
         localStorage.removeItem(PRACTICE_GAME_STORAGE_KEY);
         lastLoadInvalid = true;
@@ -243,7 +247,9 @@ export const createPracticeSlice: StateCreator<
 
     const result = PirateGameManager.processTurnAction(gameState, action);
     if (result.success) {
-      const advancedState = PirateGameManager.advanceTurn(result.updatedGameState);
+      const advancedState = result.updatedGameState.gameStatus === "completed"
+        ? result.updatedGameState
+        : PirateGameManager.advanceTurn(result.updatedGameState);
       savePracticeGame(advancedState);
 
       const currentScanned = new Set(get().scannedCoordinates);
@@ -257,7 +263,9 @@ export const createPracticeSlice: StateCreator<
 
       // The helm leaves: stop the decision clock until it returns.
       get().stopTurnTimer();
-      setTimeout(() => get().processAITurn(), 1000);
+      if (advancedState.gameStatus !== "completed") {
+        setTimeout(() => get().processAITurn(), 1000);
+      }
       return true;
     }
     noticeFailure(set, get, result.message || "That course is blocked — try a lit cell.");
@@ -279,7 +287,9 @@ export const createPracticeSlice: StateCreator<
 
     const result = PirateGameManager.processTurnAction(gameState, action);
     if (result.success) {
-      const advancedState = PirateGameManager.advanceTurn(result.updatedGameState);
+      const advancedState = result.updatedGameState.gameStatus === "completed"
+        ? result.updatedGameState
+        : PirateGameManager.advanceTurn(result.updatedGameState);
       const flagged = advancedState as any;
       if (flagged.ambushTargetId && targetShipId === flagged.ambushTargetId) {
         delete flagged.ambushTargetId;
@@ -294,14 +304,18 @@ export const createPracticeSlice: StateCreator<
           showMessage: "🐺 Ambush sprung! Masked strikes hit hardest.",
         });
         setTimeout(() => set({ showMessage: null }), 3500);
-        setTimeout(() => get().processAITurn(), 1000);
+        if (advancedState.gameStatus !== "completed") {
+          setTimeout(() => get().processAITurn(), 1000);
+        }
         return true;
       }
       savePracticeGame(advancedState);
       set({ gameState: advancedState });
 
       get().stopTurnTimer();
-      setTimeout(() => get().processAITurn(), 1000);
+      if (advancedState.gameStatus !== "completed") {
+        setTimeout(() => get().processAITurn(), 1000);
+      }
       return true;
     }
     noticeFailure(set, get, result.message || "No enemy in range — sail closer to strike.");
@@ -335,12 +349,16 @@ export const createPracticeSlice: StateCreator<
 
     const result = PirateGameManager.processTurnAction(gameState, action);
     if (result.success) {
-      const advancedState = PirateGameManager.advanceTurn(result.updatedGameState);
+      const advancedState = result.updatedGameState.gameStatus === "completed"
+        ? result.updatedGameState
+        : PirateGameManager.advanceTurn(result.updatedGameState);
       savePracticeGame(advancedState);
       set({ gameState: advancedState });
 
       get().stopTurnTimer();
-      setTimeout(() => get().processAITurn(), 1000);
+      if (advancedState.gameStatus !== "completed") {
+        setTimeout(() => get().processAITurn(), 1000);
+      }
       return true;
     }
     noticeFailure(set, get, result.message || "Nothing to claim here — sail onto open territory.");
@@ -363,7 +381,9 @@ export const createPracticeSlice: StateCreator<
     });
 
     get().stopTurnTimer();
-    setTimeout(() => get().processAITurn(), 1000);
+    if (advancedState.gameStatus !== "completed") {
+      setTimeout(() => get().processAITurn(), 1000);
+    }
     return true;
   },
 
@@ -375,6 +395,8 @@ export const createPracticeSlice: StateCreator<
       playbackSpeed,
       aiDecisionCallback,
     } = get();
+
+    if (!gameState || gameMode !== "practice" || gameState.gameStatus === "completed") return;
 
     // Quiet expiry for a missed ambush window — the trail goes cold.
     const flagged = gameState as any;
@@ -414,7 +436,9 @@ export const createPracticeSlice: StateCreator<
       if (decision.action) {
         const result = PirateGameManager.processTurnAction(gameState, decision.action);
         if (result.success) {
-          const advancedState = PirateGameManager.advanceTurn(result.updatedGameState);
+          const advancedState = result.updatedGameState.gameStatus === "completed"
+            ? result.updatedGameState
+            : PirateGameManager.advanceTurn(result.updatedGameState);
           const newState = {
             ...advancedState,
             players: advancedState.players.map((p) => ({
@@ -465,9 +489,10 @@ export const createPracticeSlice: StateCreator<
       const updatedState = decision.action
         ? (() => {
             const result = PirateGameManager.processTurnAction(gameState, decision.action);
-            return result.success
-              ? PirateGameManager.advanceTurn(result.updatedGameState)
-              : PirateGameManager.advanceTurn(gameState);
+            if (!result.success) return PirateGameManager.advanceTurn(gameState);
+            return result.updatedGameState.gameStatus === "completed"
+              ? result.updatedGameState
+              : PirateGameManager.advanceTurn(result.updatedGameState);
           })()
         : PirateGameManager.advanceTurn(gameState);
       if (!isAIvsAIMode) savePracticeGame(updatedState);

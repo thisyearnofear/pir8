@@ -167,7 +167,7 @@ export function buildBattleMoment(
 
   return {
     title: "Decisive command replay",
-    summary: `Victory sealed in ${gameState.turnNumber} turns.`,
+    summary: `Victory sealed in ${gameState.turnNumber} rounds.`,
     turnNumber: gameState.turnNumber,
     shipsDestroyed,
     territoriesControlled,

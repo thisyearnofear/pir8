@@ -81,6 +81,43 @@ export class GameBalance {
     resourceDominanceThreshold: 10000 // 10K resource value - lowered from 15K
   };
 
+  static readonly MATCH_RULES = {
+    maxRounds: 35,
+    suddenDeathRound: 30,
+  };
+
+  private static calculateEffectiveCombatDamage(
+    attackerType: ShipType,
+    defenderType: ShipType,
+    attackerHealth: number,
+    defenderDefense: number,
+    isMomentumHit: boolean = false,
+    distance: number = 1,
+  ): number {
+    const attackerStrength = this.SHIP_BALANCE[attackerType].strength;
+    const defenderStrength = this.SHIP_BALANCE[defenderType].strength;
+    const healthMultiplier = attackerHealth / 100;
+
+    // Distance penalty logic
+    // Damage drops off by 20% for each tile beyond range 1
+    // Range 1: 100% damage
+    // Range 2: 80% damage
+    // Range 3: 60% damage
+    const distancePenalty = Math.max(0, (distance - 1) * 0.2);
+    const distanceMultiplier = Math.max(0.1, 1.0 - distancePenalty);
+
+    const baseDamage = attackerStrength * 48 * healthMultiplier * distanceMultiplier;
+    const defenseReduction = defenderDefense * (defenderStrength / 10);
+    let effectiveDamage = Math.max(5, baseDamage - defenseReduction);
+
+    // Momentum bonus: consecutive attacks deal 25% more damage
+    if (isMomentumHit) {
+      effectiveDamage *= 1.25;
+    }
+
+    return effectiveDamage;
+  }
+
   /**
    * Combat damage calculations with critical strikes
    */
@@ -94,32 +131,20 @@ export class GameBalance {
     distance: number = 1,
     randomFn: () => number = Math.random,
   ): { damage: number; isCritical: boolean } {
-    const attackerStrength = this.SHIP_BALANCE[attackerType].strength;
-    const defenderStrength = this.SHIP_BALANCE[defenderType].strength;
-    const healthMultiplier = attackerHealth / 100;
-
-    // Distance penalty logic
-    // Damage drops off by 20% for each tile beyond range 1
-    // Range 1: 100% damage
-    // Range 2: 80% damage
-    // Range 3: 60% damage
-    const distancePenalty = Math.max(0, (distance - 1) * 0.2);
-    const distanceMultiplier = Math.max(0.1, 1.0 - distancePenalty);
-
-    let baseDamage = attackerStrength * 48 * healthMultiplier * distanceMultiplier;
-    const defenseReduction = defenderDefense * (defenderStrength / 10);
-    let effectiveDamage = Math.max(5, baseDamage - defenseReduction);
-
-    // Momentum bonus: consecutive attacks deal 25% more damage
-    if (isMomentumHit) {
-      effectiveDamage *= 1.25;
-    }
+    const effectiveDamage = this.calculateEffectiveCombatDamage(
+      attackerType,
+      defenderType,
+      attackerHealth,
+      defenderDefense,
+      isMomentumHit,
+      distance,
+    );
 
     const variance = 0.85 + (randomFn() * 0.3);
     let finalDamage = effectiveDamage * variance;
 
     // Sudden death: double damage
-    if (turnNumber >= 40) {
+    if (turnNumber >= this.MATCH_RULES.suddenDeathRound) {
       finalDamage *= 2;
     }
 
@@ -130,6 +155,42 @@ export class GameBalance {
     }
 
     return { damage: Math.floor(finalDamage), isCritical };
+  }
+
+  static calculateCombatDamageRange({
+    attackerType,
+    defenderType,
+    attackerHealth,
+    defenderDefense,
+    turnNumber = 0,
+    isMomentumHit = false,
+    distance = 1,
+  }: {
+    attackerType: ShipType;
+    defenderType: ShipType;
+    attackerHealth: number;
+    defenderDefense: number;
+    turnNumber?: number;
+    isMomentumHit?: boolean;
+    distance?: number;
+  }): { min: number; max: number; criticalMax: number; baseline: number } {
+    const effectiveDamage = this.calculateEffectiveCombatDamage(
+      attackerType,
+      defenderType,
+      attackerHealth,
+      defenderDefense,
+      isMomentumHit,
+      distance,
+    );
+    const suddenDeathMultiplier = turnNumber >= this.MATCH_RULES.suddenDeathRound ? 2 : 1;
+    const scaled = effectiveDamage * suddenDeathMultiplier;
+
+    return {
+      min: Math.floor(scaled * 0.85),
+      max: Math.floor(scaled * 1.15),
+      criticalMax: Math.floor(scaled * 1.15 * 2),
+      baseline: Math.floor(scaled),
+    };
   }
 
   /**
@@ -155,6 +216,14 @@ export class GameBalance {
       return Math.floor((territoryGap * 2 + shipGap * 5));
     }
     return 0;
+  }
+
+  static calculateTotalTerritoryScore(gameMap: any): number {
+    if (!gameMap?.cells) return 0;
+    return gameMap.cells.flat().reduce((score: number, territory: any) => {
+      const generation = GameBalance.TERRITORY_GENERATION[territory.type as keyof typeof GameBalance.TERRITORY_GENERATION];
+      return score + (generation?.baseGeneration || 0);
+    }, 0);
   }
 
   /**
@@ -239,9 +308,7 @@ export class GameBalance {
 
     // Territory control victory
     const playerTerritoryScore = this.calculateTerritoryScore(player.controlledTerritories, gameMap);
-    const totalTerritoryScore = allPlayers.reduce((total, p) => 
-      total + this.calculateTerritoryScore(p.controlledTerritories, gameMap), 0
-    );
+    const totalTerritoryScore = this.calculateTotalTerritoryScore(gameMap);
     
     if (totalTerritoryScore > 0 && playerTerritoryScore / totalTerritoryScore >= this.VICTORY_CONDITIONS.territoryControlThreshold) {
       return { hasWon: true, reason: 'Territory Control' };

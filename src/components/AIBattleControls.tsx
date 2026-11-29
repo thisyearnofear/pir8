@@ -69,7 +69,7 @@ export default function AIBattleControls({
     const currentPlayer = gameState.players[gameState.currentPlayerIndex];
     if (!currentPlayer) return;
 
-    const turnText = `Turn ${gameState.turnNumber}`;
+    const turnText = `Round ${gameState.turnNumber}`;
     const playerName = currentPlayer.username || currentPlayer.publicKey.slice(0, 8);
     const difficulty = currentReasoning?.difficulty?.name;
     const who = difficulty ? `${playerName} (${difficulty})` : playerName;
@@ -176,7 +176,7 @@ export default function AIBattleControls({
           </h3>
           <div className="space-y-2 text-xs">
             <div className="flex justify-between">
-              <span className="text-[var(--p8-vellum-mute)]">Turn:</span>
+              <span className="text-[var(--p8-vellum-mute)]">Round:</span>
               <span className="font-bold text-[var(--p8-vellum)]">{gameState.turnNumber}</span>
             </div>
             <div className="flex justify-between">

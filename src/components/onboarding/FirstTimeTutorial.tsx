@@ -111,16 +111,14 @@ export function FirstTimeTutorial({
   if (!isVisible) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Backdrop is NOT dismissive: round-3 playtesters lost their very
-          first tap to it (tap outside the card skipped the tutorial AND was
-          eaten by the overlay, so the board never saw it). Finish or Skip
-          explicitly — every tap counts. */}
-      <div className="absolute inset-0 bg-black/70" />
+    <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center">
+      {/* The coach is visual-only outside its buttons: board taps pass through
+          instead of being eaten while the tutorial is teaching that same tap. */}
+      <div className="absolute inset-0 bg-black/35" />
 
       {/* Tutorial Modal */}
       <div
-        className="relative rounded-[var(--p8-radius)] border border-[var(--p8-brass-line)] bg-[var(--p8-deep)] shadow-[0_2px_8px_rgba(0,0,0,.45)] max-w-md w-full mx-4 overflow-hidden"
+        className="pointer-events-none relative rounded-[var(--p8-radius)] border border-[var(--p8-brass-line)] bg-[var(--p8-deep)] shadow-[0_2px_8px_rgba(0,0,0,.45)] max-w-md w-full mx-4 overflow-hidden"
       >
         {/* Progress Bar */}
         <div className="h-1 bg-[var(--p8-ink)]">
@@ -140,7 +138,7 @@ export function FirstTimeTutorial({
             {step?.skipable && (
               <button
                 onClick={handleSkip}
-                className="font-[var(--font-instrument)] text-[11px] uppercase tracking-[0.16em] text-[var(--p8-vellum-dim)] opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-2 focus-visible:outline-[var(--p8-lamp)]"
+                className="pointer-events-auto font-[var(--font-instrument)] text-[11px] uppercase tracking-[0.16em] text-[var(--p8-vellum-dim)] opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-2 focus-visible:outline-[var(--p8-lamp)]"
               >
                 Skip →
               </button>
@@ -222,7 +220,7 @@ export function FirstTimeTutorial({
                   setCurrentStep(prev => prev - 1);
                   play('button_click');
                 }}
-                className="flex-1 rounded-[var(--p8-radius)] border border-[var(--p8-brass-line)] bg-[var(--p8-ink)] px-4 py-3 text-sm font-bold text-[var(--p8-vellum)] transition-colors hover:border-[var(--p8-brass)] focus-visible:outline-2 focus-visible:outline-[var(--p8-lamp)]"
+                className="pointer-events-auto flex-1 rounded-[var(--p8-radius)] border border-[var(--p8-brass-line)] bg-[var(--p8-ink)] px-4 py-3 text-sm font-bold text-[var(--p8-vellum)] transition-colors hover:border-[var(--p8-brass)] focus-visible:outline-2 focus-visible:outline-[var(--p8-lamp)]"
               >
                 ← Back
               </button>
@@ -231,7 +229,7 @@ export function FirstTimeTutorial({
             <button
               onClick={handleNext}
               ref={nextRef}
-              className="flex-1 rounded-[var(--p8-radius)] bg-[var(--p8-lamp)] px-4 py-3 text-sm font-black uppercase tracking-[0.14em] text-[#0b1418] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--p8-vellum)]"
+              className="pointer-events-auto flex-1 rounded-[var(--p8-radius)] bg-[var(--p8-lamp)] px-4 py-3 text-sm font-black uppercase tracking-[0.14em] text-[#0b1418] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--p8-vellum)]"
             >
               {currentStep === TUTORIAL_STEPS.length - 1 ? 'Start playing' : 'Next →'}
             </button>

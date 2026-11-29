@@ -396,7 +396,7 @@ export default function VictoryScreen({
                         fontVariantNumeric: 'tabular-nums',
                     }}
                 >
-                    {gameState.turnNumber} strategic turns
+                    {gameState.turnNumber} strategic rounds
                 </p>
             </div>
 

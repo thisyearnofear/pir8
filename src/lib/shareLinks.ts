@@ -95,7 +95,7 @@ export function buildAmbushShareText({
   return (
     `${headline}\n` +
     `Scout hidden waters. Mask your fleet. Spring the ambush.\n\n` +
-    `Turns: ${turnNumber}\n` +
+    `Rounds: ${turnNumber}\n` +
     `Ships sunk: ${shipsDestroyed}\n` +
     `Territories held: ${territoriesControlled}\n` +
     `Gold plundered: ${gold.toLocaleString()}\n\n` +

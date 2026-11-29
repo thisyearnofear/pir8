@@ -213,17 +213,31 @@ export class PirateGameManager {
       };
     }
 
+    if (gameState.gameStatus === "completed") {
+      return {
+        updatedGameState: gameState,
+        success: false,
+        message: "Battle is already complete",
+      };
+    }
+
+    let result: { updatedGameState: GameState; success: boolean; message: string };
     switch (type) {
       case "move_ship":
-        return this.processShipMovementAction(gameState, action);
+        result = this.processShipMovementAction(gameState, action);
+        break;
       case "attack":
-        return CombatEngine.processAttackAction(gameState, action, randomFn);
+        result = CombatEngine.processAttackAction(gameState, action, randomFn);
+        break;
       case "claim_territory":
-        return this.processTerritoryClaimAction(gameState, action);
+        result = this.processTerritoryClaimAction(gameState, action);
+        break;
       case "collect_resources":
-        return ResourceEngine.processResourceCollectionAction(gameState, action);
+        result = ResourceEngine.processResourceCollectionAction(gameState, action);
+        break;
       case "build_ship":
-        return ResourceEngine.processShipBuildAction(gameState, action);
+        result = ResourceEngine.processShipBuildAction(gameState, action);
+        break;
       default:
         return {
           updatedGameState: gameState,
@@ -231,6 +245,17 @@ export class PirateGameManager {
           message: "Unknown action type",
         };
     }
+
+    if (!result.success) return result;
+    const endCheck = VictoryEngine.checkGameEnd(result.updatedGameState);
+    if (!endCheck.isGameOver) return result;
+
+    const winnerName = endCheck.winner?.username || endCheck.winner?.publicKey;
+    return {
+      ...result,
+      updatedGameState: endCheck.updatedGameState,
+      message: winnerName ? `${result.message} ${winnerName} wins the battle!` : `${result.message} Battle complete!`,
+    };
   }
 
   static processShipMovementAction(
@@ -455,7 +480,7 @@ export class PirateGameManager {
       }
     }
 
-    return {
+    const advancedState: GameState = {
       ...gameState,
       players: updatedPlayers,
       currentPlayerIndex: nextPlayerIndex,
@@ -463,6 +488,8 @@ export class PirateGameManager {
       turnTimeRemaining: GAME_CONFIG.TURN_TIMEOUT,
       globalWeather: updatedWeather,
     };
+
+    return VictoryEngine.checkGameEnd(advancedState).updatedGameState;
   }
 
   static generateRandomWeather(): WeatherEffect {
@@ -725,6 +752,7 @@ export class PirateGameManager {
   }
 
   static processAITurn(gameState: GameState): GameState {
+    if (gameState.gameStatus === "completed") return gameState;
     const currentPlayer = gameState.players[gameState.currentPlayerIndex];
     if (!currentPlayer?.publicKey.startsWith("AI_")) {
       return gameState;
