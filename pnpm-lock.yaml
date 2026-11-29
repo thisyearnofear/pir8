@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@netlify/plugin-nextjs@5.16.9':
+    hash: 6e983c9062c7471dc01c244c5c81a2c31861a963fe13abefd7405c652c37b860
+    path: patches/@netlify__plugin-nextjs@5.16.9.patch
+
 importers:
 
   .:
@@ -57,6 +62,9 @@ importers:
         specifier: ^5.0.10
         version: 5.0.13(@types/react@19.2.14)(react@19.2.6)(use-sync-external-store@1.2.0(react@19.2.6))
     devDependencies:
+      '@netlify/plugin-nextjs':
+        specifier: 5.16.9
+        version: 5.16.9(patch_hash=6e983c9062c7471dc01c244c5c81a2c31861a963fe13abefd7405c652c37b860)
       '@types/jest':
         specifier: ^29.5.8
         version: 29.5.14
@@ -1542,6 +1550,10 @@ packages:
   '@netlify/otel@6.0.6':
     resolution: {integrity: sha512-KpiJ8c4V4GvgpQH5E1axg43kYdIN9saToLbzvgrDzPun4XMGwz/tLfoIkwJ4jwrVmbPj35+8+dj3gkggQAtjtg==}
     engines: {node: ^18.14.0 || >=20.6.1}
+
+  '@netlify/plugin-nextjs@5.16.9':
+    resolution: {integrity: sha512-mGGT5FkuMaVHG9F3HFmhcI3cFKtzGlff5NwewEUimi2mHDGlSqpBAXWxwZxkt25nbkT1box5t+0tZ8/u5UWUww==}
+    engines: {node: '>=18.0.0'}
 
   '@netlify/runtime-utils@2.3.0':
     resolution: {integrity: sha512-cW8weDvsKV7zfia2m5EcBy6KILGoPD+eYZ3qWNGnIo05DGF28goPES0xKSDkNYgAF/2rRSIhie2qcBhbGVgSRg==}
@@ -10341,6 +10353,8 @@ snapshots:
       '@opentelemetry/sdk-trace-node': 2.9.0(@opentelemetry/api@1.9.1)
     transitivePeerDependencies:
       - supports-color
+
+  '@netlify/plugin-nextjs@5.16.9(patch_hash=6e983c9062c7471dc01c244c5c81a2c31861a963fe13abefd7405c652c37b860)': {}
 
   '@netlify/runtime-utils@2.3.0': {}
 

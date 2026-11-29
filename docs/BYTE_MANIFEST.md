@@ -23,7 +23,9 @@ PIR8 is a turn-based pirate skirmish on a 10x10 chart. You command 2 ships again
   whether production is on durable storage.
 - **Smoke test:** `node scripts/byteSmoke.mjs [baseUrl]` proves the full
   chain (start → 10 state probes → actions → terminal → post-completion
-  reads → spectator page) against production.
+  reads → spectator page) against production. Production passed 7/7 on
+  2026-11-29 with `storageBackend: "blobs"`; transcript and acceptance details
+  are in `docs/BYTE_SMOKE.md`.
 
 ```json
 {

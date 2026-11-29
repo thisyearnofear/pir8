@@ -1,0 +1,13 @@
+diff --git a/dist/run/constants.js b/dist/run/constants.js
+index dc396fd699fe8447493e73b7d33a583e2179cb29..ff2eaf0dcb976f6dff32eb58b5ba5dad00a48870 100644
+--- a/dist/run/constants.js
++++ b/dist/run/constants.js
+@@ -10,7 +10,7 @@ import "../esm-chunks/chunk-VJBIAOVP.js";
+ import { resolve } from "node:path";
+ import { fileURLToPath } from "node:url";
+ var MODULE_DIR = fileURLToPath(new URL(".", import.meta.url));
+-var PLUGIN_DIR = resolve(`${MODULE_DIR}../../..`);
++var PLUGIN_DIR = process.env.LAMBDA_TASK_ROOT ?? resolve(`${MODULE_DIR}../../..`);
+ var RUN_CONFIG_FILE = "run-config.json";
+ export {
+   MODULE_DIR,

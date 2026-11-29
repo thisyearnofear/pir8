@@ -1,2 +1,5 @@
 packages:
+  - "."
   - "packages/*"
+patchedDependencies:
+  '@netlify/plugin-nextjs@5.16.9': patches/@netlify__plugin-nextjs@5.16.9.patch

@@ -6,3 +6,8 @@
 [build]
   command = "pnpm build"
   publish = ".next"
+
+# Required for manual CLI deploys: without the explicit Next.js runtime plugin,
+# the CLI uploads .next as static files only or reuses incomplete stale function artifacts.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

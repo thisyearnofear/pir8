@@ -284,10 +284,11 @@ pnpm check-contract
   read-only spectator `/watch/[runId]`; upload doc `docs/BYTE_MANIFEST.md`.
   Runs persist durably in Netlify Blobs (`src/lib/server/byteStore.ts`), with
   fail-closed storage errors, retry-safe actions, start rate limiting, and
-  retention cleanup. The production acceptance chain is scripted in
-  `scripts/byteSmoke.mjs` (`pnpm smoke:byte`) but must be re-run after deploy
-  before claiming production proof. Store-backend behavior, local coverage,
-  and baseline smoke evidence: `docs/BYTE_SMOKE.md`.
+  retention cleanup. Production proof passed 2026-11-29:
+  `pnpm smoke:byte` completed 7/7 against `https://pir8app.netlify.app`, and
+  the completed smoke run reported `storageBackend: "blobs"`. Store-backend
+  behavior, local coverage, baseline failure evidence, and the production
+  acceptance transcript: `docs/BYTE_SMOKE.md`.
   See `docs/DEV3PACK_HACKATHON.md` for the submission gate.
 - **Measured performance:** live practice game holds p50/p95 ≈ 16.7ms frame
   times (headless software-rasterized Chrome, 8s sample); the 3D chart

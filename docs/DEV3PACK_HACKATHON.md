@@ -51,18 +51,15 @@ PIR8 should only be submitted if all of these are true before the cutoff:
 - [x] The demo video is under 3 minutes and shows real gameplay: `~/Documents/pir8-submission/pir8-demo.mp4` (23.1s, 1280x720, 30fps, 693 frames, ~1.2MB; working copy also at `/tmp/pir8-demo.mp4`) — onboarding → ship select (Snoop) → move → end turns, game live. Frames verified by inspection (start/mid/end). Upload artifact for the submission form; not committed to the repo by design.
 - [x] The README gives a judge a direct live URL, setup-free path, and program/verification details.
   See README “Try it in 30 seconds (no wallet)”.
-- [ ] If Byte is claimed, the Byte-compatible API is deployed publicly and proven: start → state → action → completed plus `/watch/[runId]` embeds under `frame-ancestors https://app.bytearena.fun`. Manifest: `docs/BYTE_MANIFEST.md`.
-  Status (2026-11-29): the current revision persists runs durably in
-  Netlify Blobs (`src/lib/server/byteStore.ts`) with idempotent retries,
-  stale-move rejection, fail-closed storage errors, start rate limiting, and
-  retention cleanup; the in-memory 404 bug is root-caused and reproduced 4/5
-  smoke runs against production (`docs/BYTE_SMOKE.md`). The reworked chain is
-  verified locally (7/7 smoke), but **not yet proven on production** — the site
-  is deployed manually, so deploy this revision, re-run `pnpm smoke:byte`, and
-  check `storageBackend: "blobs"` in `/api/byte/state` responses before
-  checking this box. Everything else (CSP
-  frame-ancestors, CORS, spectator page) was verified 2026-11-28 and is
-  unchanged.
+- [x] If Byte is claimed, the Byte-compatible API is deployed publicly and proven: start → state → action → completed plus `/watch/[runId]` embeds under `frame-ancestors https://app.bytearena.fun`. Manifest: `docs/BYTE_MANIFEST.md`.
+  Proven 2026-11-29 on production deploy `6b0ca5f423e66330cfa9bdbd`:
+  `pnpm smoke:byte` passed 7/7 against `https://pir8app.netlify.app`, including
+  retry-safe actions, terminal completion, post-completion reads, and spectator
+  HTML. The production smoke run `byte_mx2epwl7_22b970` reported
+  `storageBackend: "blobs"` and remained readable after completion. Baseline
+  failure evidence and the full acceptance transcript are in
+  `docs/BYTE_SMOKE.md`. CSP frame-ancestors, CORS, and the spectator page were
+  verified 2026-11-28 and are unchanged.
 - [ ] No mock transaction success paths are used in the demo.
 
 Edge-flakiness mitigation (shipped 2026-11-28): Netlify's edge answers ~2-10% of cold-cache document requests with its generic static 404 instead of routing to the Next.js handler (confirmed via forced-miss sampling + 404 header capture: no age/cache-status, text/plain 206-byte body). A service worker (`public/sw.js`, registered in `StartupDiagnostics`) now handles top-level navigations only: network-first, one retry on 404/network failure, then last-good cached shell, then a branded retry page. API/POSTs/assets pass through untouched. Verified on prod: SW registers and controls scope `/`, 12/12 forced-miss navigations render the game, Byte chain works through it.
