@@ -9,7 +9,11 @@
  */
 
 import type { GameState } from "@/types/game";
-import { GAMBIT_TIDE, gambitOrderOptions } from "@/lib/captainsGambit";
+import {
+  GAMBIT_TIDE,
+  gambitOrderOptions,
+  type GambitOrderOption,
+} from "@/lib/captainsGambit";
 import type { RouteMarker } from "../PirateMap";
 
 const KIND_LABEL: Record<string, string> = {
@@ -50,4 +54,28 @@ export function gambitRouteMarkers(
     }
   }
   return Array.from(byCoord.values(), (v) => v.marker);
+}
+
+/**
+ * The best sealed-order option a chart marker represents for the selected
+ * ship — a targeted order (capture/salvage/intercept) outranks a plain sail
+ * on the same cell, matching the marker derivation exactly. Returns null
+ * when nothing valid lands on the coordinate.
+ */
+export function gambitOrderAtCoordinate(
+  state: GameState,
+  shipId: string | null,
+  coordinate: string,
+): GambitOrderOption | null {
+  if (!shipId) return null;
+  if (state.scenario?.id !== "gambit") return null;
+  const entry = gambitOrderOptions(state, GAMBIT_TIDE).find(
+    (o) => o.shipId === shipId,
+  );
+  if (!entry) return null;
+  const opts = entry.orders.filter(
+    (o) => o.valid && o.coordinate === coordinate,
+  );
+  if (opts.length === 0) return null;
+  return opts.find((o) => o.kind !== "sail") ?? opts[0] ?? null;
 }

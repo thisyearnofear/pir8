@@ -25,7 +25,8 @@ import { Haptic } from '@/utils/haptics';
 import { GameState, Ship, Player } from '@/types/game';
 import { portGold } from '@/lib/engine/weather';
 import { blackwaterRoutes, BLACKWATER_TIDE } from '@/lib/blackwater';
-import { gambitRouteMarkers } from './gambitMarkers';
+import { gambitRouteMarkers, gambitOrderAtCoordinate } from './gambitMarkers';
+import { usePirateGameStore } from '@/store/gameStore';
 
 interface MobileGameLayoutProps {
   // Game state
@@ -118,6 +119,36 @@ export function MobileGameLayout({
   useEffect(() => {
     setRoutePreview(null);
   }, [gameState.gameId, gameState.turnNumber, selectedShipId, currentPlayerPK]);
+
+  // Captain's Gambit: a tap on a marked destination seals that order for the
+  // selected ship (a second tap breaks the seal) — nothing resolves until the
+  // console's confirmation.
+  const stageGambitOrder = usePirateGameStore((st) => st.stageGambitOrder);
+  const unstageGambitOrder = usePirateGameStore((st) => st.unstageGambitOrder);
+  const gambitStagedOrders = usePirateGameStore((st) => st.gambitStagedOrders);
+  const handleRoutePreview = (coordinate: string | null) => {
+    setRoutePreview(coordinate);
+    if (!coordinate) return;
+    if (gameState.scenario?.id !== 'gambit' || !selectedShipId) return;
+    const opt = gambitOrderAtCoordinate(gameState, selectedShipId, coordinate);
+    if (!opt) return;
+    const staged = gambitStagedOrders[selectedShipId];
+    if (
+      staged &&
+      staged.kind === opt.kind &&
+      staged.coordinate === opt.coordinate &&
+      staged.targetShipId === opt.targetShipId
+    ) {
+      unstageGambitOrder(selectedShipId);
+      return;
+    }
+    stageGambitOrder({
+      shipId: selectedShipId,
+      kind: opt.kind,
+      ...(opt.coordinate ? { coordinate: opt.coordinate } : {}),
+      ...(opt.targetShipId ? { targetShipId: opt.targetShipId } : {}),
+    });
+  };
   const { classes } = useMobileOptimized();
 
   const isVoyage = gameState.rulesVersion === 2;
@@ -183,7 +214,7 @@ export function MobileGameLayout({
           selectedShipId={selectedShipId}
           practiceTools={practiceTools}
           preview={routePreview}
-          onPreview={setRoutePreview}
+          onPreview={handleRoutePreview}
           onOpenMenu={() => setMenuOpen(true)}
           routeOptions={routeOptions}
         />
@@ -251,7 +282,7 @@ export function MobileGameLayout({
           }
           routeOptions={routeOptions}
           routePreview={routePreview}
-          onPreview={setRoutePreview}
+          onPreview={handleRoutePreview}
           fitTable
         />
 

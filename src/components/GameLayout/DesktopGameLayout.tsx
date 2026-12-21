@@ -24,7 +24,8 @@ import { GameState, Ship, Player } from "@/types/game";
 import { AIReasoning } from "@/lib/pirateGameEngine";
 import { portGold } from "@/lib/engine/weather";
 import { blackwaterRoutes, BLACKWATER_TIDE } from "@/lib/blackwater";
-import { gambitRouteMarkers } from "./gambitMarkers";
+import { gambitRouteMarkers, gambitOrderAtCoordinate } from "./gambitMarkers";
+import { usePirateGameStore } from "@/store/gameStore";
 
 interface DesktopGameLayoutProps {
   // Game state
@@ -146,6 +147,36 @@ export function DesktopGameLayout({
     setRoutePreview(null);
   }, [gameState.gameId, gameState.turnNumber, selectedShipId, currentPlayerPK]);
 
+  // Captain's Gambit: a tap on a marked destination seals that order for the
+  // selected ship (a second tap breaks the seal). Nothing resolves until the
+  // console's confirmation — the chart is the interface, never a silent commit.
+  const stageGambitOrder = usePirateGameStore((st) => st.stageGambitOrder);
+  const unstageGambitOrder = usePirateGameStore((st) => st.unstageGambitOrder);
+  const gambitStagedOrders = usePirateGameStore((st) => st.gambitStagedOrders);
+  const handleRoutePreview = (coordinate: string | null) => {
+    setRoutePreview(coordinate);
+    if (!coordinate) return;
+    if (gameState.scenario?.id !== "gambit" || !selectedShipId) return;
+    const opt = gambitOrderAtCoordinate(gameState, selectedShipId, coordinate);
+    if (!opt) return;
+    const staged = gambitStagedOrders[selectedShipId];
+    if (
+      staged &&
+      staged.kind === opt.kind &&
+      staged.coordinate === opt.coordinate &&
+      staged.targetShipId === opt.targetShipId
+    ) {
+      unstageGambitOrder(selectedShipId);
+      return;
+    }
+    stageGambitOrder({
+      shipId: selectedShipId,
+      kind: opt.kind,
+      ...(opt.coordinate ? { coordinate: opt.coordinate } : {}),
+      ...(opt.targetShipId ? { targetShipId: opt.targetShipId } : {}),
+    });
+  };
+
   const isVoyage = gameState.rulesVersion === 2;
   const isScenario = !!gameState.scenario;
   // Route offers only while the helm is free: the captain's turn, no ship
@@ -217,7 +248,7 @@ export function DesktopGameLayout({
             selectedShipId={selectedShipId}
             practiceTools={practiceTools}
             preview={routePreview}
-            onPreview={setRoutePreview}
+            onPreview={handleRoutePreview}
             onOpenMenu={() => setMenuOpen(true)}
             routeOptions={routeOptions}
           />
@@ -288,7 +319,7 @@ export function DesktopGameLayout({
             }
             routeOptions={routeOptions}
             routePreview={routePreview}
-            onPreview={setRoutePreview}
+            onPreview={handleRoutePreview}
             fitTable
           />
 
