@@ -8,6 +8,7 @@ import '@solana/wallet-adapter-react-ui/styles.css'
 import { SafeWalletProvider } from '@/components/SafeWalletProvider'
 import { ResponsiveProvider } from '@/contexts/ResponsiveContext'
 import { StartupDiagnostics } from '@/lib/startupDiagnostics'
+import { BootSplash } from '@/components/BootSplash'
 
 // Three type registers — see DESIGN.md §3.
 // interface / instrument / world
@@ -93,32 +94,12 @@ export default function RootLayout({
         />
       </head>
       <body className={`${inter.className} bg-[var(--p8-ink)] text-[var(--p8-vellum)] min-h-screen safe-area-inset`}>
-        {/* Boot splash: static HTML paints instantly on first load, before any
-            JS downloads. Removed by StartupDiagnostics once React mounts. */}
-        <div
-          id="pir8-boot"
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 9999,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: "12px",
-            background: "#0b1418",
-            color: "#e8dfc8",
-            fontFamily: "Georgia, serif",
-            letterSpacing: "0.3em",
-          }}
-        >
-          <div style={{ fontSize: "28px" }}>PIR8</div>
-          <div style={{ fontSize: "11px", color: "#9a7b3f" }}>
-            SETTING SAIL…
-          </div>
-        </div>
+        {/* Boot splash: static HTML paints instantly on first load, before
+            any JS downloads, and stands down through React state once the
+            page hydrates — never an imperative removal React cannot see. */}
+        <BootSplash />
         {/* Outside SafeWalletProvider so direct loads of /proof or /blitz —
-            which never mount the wallet UI — still clear the boot splash. */}
+            which never mount the wallet UI — still report startup issues. */}
         <StartupDiagnostics />
         <SafeWalletProvider>
           <ResponsiveProvider>

@@ -668,7 +668,11 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* Never center in the block direction: when the console outgrows its
+     max-height, centered overflow clips above the scrollport where no
+     scroll can reach it (the gambit's ship chips). flex-start is identical
+     whenever the pill hugs its content and scrolls downward when it cannot. */
+  justify-content: flex-start;
   align-self: center;
   width: fit-content;
   min-width: min(340px, 96vw);
@@ -1153,6 +1157,13 @@ dialog.voyage-logbook::backdrop {
   max-width: 100%;
   max-height: 32dvh;
   overflow: auto;
+}
+
+/* The paired-orders console carries the whole gambit turn — ship chips,
+   order vocabulary, staging summary and the one confirmation. In flow below
+   the chart, so a taller share costs nothing but board. */
+.voyage-orders:has(.gambit-console) {
+  max-height: 46dvh;
 }
 @media (max-width: 400px) {
   .voyage-helm {
