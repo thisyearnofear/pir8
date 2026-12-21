@@ -307,9 +307,10 @@ pnpm check-contract
   gameplay recordings and proof-page captures were inspected. Physical-device
   Safari, audio and thermal behavior remain unverified.
 - **Production deployment:** `https://pir8app.netlify.app` was rebuilt and
-  deployed on December 21 (deploy `6b296629e35e1f2b842e8d29`). Remote smoke
-  returned HTTP 200 for `/`, `/proof`, `/blitz`, `/actions.json` and the IDL;
-  the Byte smoke passed 7/7 against production.
+  redeployed on December 21 (deploy `6b2970c00b04afea976f2f0d`). `/proof`
+  now defaults to the active-Voyage oracle receipt. Remote smoke returned
+  HTTP 200 for `/`, `/proof`, `/blitz`, `/actions.json` and the IDL; the
+  Byte smoke passed 7/7 against production.
 - **Byte track:** machine-playable practice-skirmish API plus spectator
   links remains documented in `docs/BYTE_MANIFEST.md` and `docs/BYTE_SMOKE.md`.
 
