@@ -2,7 +2,7 @@
 
 **Decision: one playable game at `/`.** [Product vision](../docs/VISION.md) | [MagicBlock status and receipts](../docs/MAGICBLOCK_INTEGRATION.md) | [Walkthrough](demo-script-vrf-weather.md) | [Sound design](sound-design.md) | [Living miniature sea](miniature-sea.md)
 
-**Status: Voyage implemented locally, not deployed.** `/blitz` redirects into the same game at `/`. Blackwater and Daily Storm are scripted practice. The December 21 [authenticated devnet callback](../docs/MAGICBLOCK_INTEGRATION.md) settled weather on a separate waiting Casual game. Keep `NEXT_PUBLIC_CHAIN_WEATHER_ECONOMY` off until the Voyage upgrade is deployed and verified. Remaining gaps before competitive play: a confirmed Voyage payout from an authenticated draw, hidden orders (intercepts are currently **public**), a daily publisher and independent score validation.
+**Status: Voyage deployed and oracle-rate path verified on devnet.** `/blitz` redirects into the same game at `/`; production has `NEXT_PUBLIC_CHAIN_WEATHER_ECONOMY=true` and weather debug disabled. Blackwater and Daily Storm remain scripted practice. On December 21, active Voyage game `808343884` received an [authenticated devnet callback](../docs/MAGICBLOCK_INTEGRATION.md), queued Calm for five rounds, activated it at the first wrap and settled the next round at the oracle-priced 6 gold/port rate. Because the proof game had no claimed route, a **positive** oracle-priced payout remains unverified. Remaining gaps before competitive play: that positive payout, hidden orders (intercepts are currently **public**), a daily publisher and independent score validation.
 
 ## 1. Give the main game a real economic choice
 
@@ -20,7 +20,7 @@ The following is the **proposed rule for new matches**. Current treasure tiles g
 
 With open routes, trade winds favor the port and a storm favors the wreck. If Reef guards the wreck in a storm, the port wins 4 to 0. Show the player why. Outside this example, quote only known weather and ownership; label assumptions for later rounds.
 
-**Engine work:** Change the shared rules in `src/lib/pirateGameEngine.ts`, `src/lib/engine/weather.ts` and `src/lib/engine/resources.ts`, not a page-specific score formula. Record depleted wrecks and resolved interceptions in versioned match state. Settle from actual map ownership once per round, with no second manual collection. Mirror the rules in `programs/pir8-game/src/state/game.rs` and `instructions/{gameplay,weather}.rs` under that crate's `src/`. Keep existing matches and recorded results on their original rules. The local practice engine pays on wrap; the current Rust source still uses explicit collection. Do not enable the new chain forecast until program, IDL and client agree.
+**Engine work:** Change the shared rules in `src/lib/pirateGameEngine.ts`, `src/lib/engine/weather.ts` and `src/lib/engine/resources.ts`, not a page-specific score formula. Record depleted wrecks and resolved interceptions in versioned match state. Settle from actual map ownership once per round, with no second manual collection. Mirror the rules in `programs/pir8-game/src/state/game.rs` and `instructions/{gameplay,weather}.rs` under that crate's `src/`. Keep existing matches and recorded results on their original rules. The deployed Rust program now uses automatic Voyage wrap settlement; keep program, IDL and client versions aligned before any further rollout.
 
 ## 2. Play Blackwater on the same table
 

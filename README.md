@@ -39,7 +39,7 @@ The planned trade-off is a port that pays every round versus a wreck that pays o
 - **Verifiable randomness** for weather, hazards, and combat variance
 - **Ephemeral Rollup match sessions** for low-friction, gasless in-match actions
 
-**Live devnet evidence:** [PIR8 requested weather](https://explorer.solana.com/tx/3BHH1K8LDTyvw9XinieAbQQUSchCCxT2WDUC332tdjRehaHbnf6mwWnH2pZaJKMYP9imrFGszM23LkZrbNfw8G7X?cluster=devnet) for game `808343882`. [MagicBlock called PIR8 back](https://explorer.solana.com/tx/5KzhdiyuAq1x3pua47WgD91Hi4TQJBJ1kd5ehJGEqrg71Vm8BVDskHUxDrhSDSgdVr5mtNU8VQpe4C5eygoaXjHz?cluster=devnet) three slots later: **Calm for 4 turns**. Inspect both in `/proof` without a wallet. This was a waiting Casual game, not a paid Voyage round. Blackwater is scripted practice; the Voyage economy and debug-settle gate are not deployed. Ephemeral Rollup sessions remain a design. [Verification instructions](./docs/MAGICBLOCK_INTEGRATION.md).
+**Live devnet evidence:** [PIR8 requested weather](https://explorer.solana.com/tx/3BHH1K8LDTyvw9XinieAbQQUSchCCxT2WDUC332tdjRehaHbnf6mwWnH2pZaJKMYP9imrFGszM23LkZrbNfw8G7X?cluster=devnet) for Casual game `808343882`, and [MagicBlock called PIR8 back](https://explorer.solana.com/tx/5KzhdiyuAq1x3pua47WgD91Hi4TQJBJ1kd5ehJGEqrg71Vm8BVDskHUxDrhSDSgdVr5mtNU8VQpe4C5eygoaXjHz?cluster=devnet) three slots later: **Calm for 4 turns**. The upgraded Voyage program is also deployed: active Voyage game `808343884` [requested weather](https://explorer.solana.com/tx/292Pzygp9tGgsLcbaWam71vXQeyppiEABwfzrnWnnKCKSWpL2Fw9QN7PaQYQaLsXi1PaZh6vGQMjebRdMcarf4FG?cluster=devnet), the [oracle callback](https://explorer.solana.com/tx/pp5GRRndoQan1HwXi26p5dp9F3BHzhyjtSVGvhLFpAWa8RActvCF4EotCyHb9fEGXbRnWfPLxDSzSH8pZpyoMCn?cluster=devnet) queued **Calm for 5 rounds**, and the [second round wrap](https://explorer.solana.com/tx/5vAhBd8WMGKA7iWShRJ1rrRuuZa35tPzLPpSp1nGsCAZ1uqaS9kKCwxuUpDhsMaCEWkmAWt7aUEoq3oSWVj4Tot1?cluster=devnet) settled at the oracle-priced **6 gold/port** rate. Inspect requests in `/proof` without a wallet. Blackwater remains scripted practice, intercept orders are public, Ephemeral Rollups remain a design, and this proof game's settlement paid 0 because no route had been claimed. [Verification instructions](./docs/MAGICBLOCK_INTEGRATION.md).
 
 ---
 
@@ -290,17 +290,26 @@ pnpm check-contract
 - **Weather choreography:** a confirmed storm moves across the archipelago,
   changes the sea, heeled hulls and route economics, while receipt-driven
   settlement effects distinguish capture, salvage and interception.
-- **Verified MagicBlock evidence:** one finalized high-priority devnet request
-  produced a matching authenticated callback on December 21. The `/proof`
-  page performs a request-specific inspection rather than treating tracker
-  counters as proof. Blackwater remains scripted practice; no Voyage payout
-  has yet been priced by the oracle.
+- **Verified MagicBlock evidence:** the upgraded canonical program is live on
+  devnet (upgrade slot `535578595`; ELF SHA-256
+  `95742d79384866830e1aaa96c411981caa495188d1d5157ce55dd0f5c2f1539e`). Active
+  Voyage game `808343884` received an authenticated oracle callback that
+  queued Calm for five rounds; the next wrap activated it, and the following
+  wrap's settlement logs used the oracle-priced 6 gold/port rate. The `/proof`
+  page performs request-specific inspection rather than treating tracker
+  counters as proof. The proof game owned no routes, so a positive
+  oracle-priced payout remains the next chain evidence milestone; Blackwater
+  remains scripted practice.
 - **Verification:** TypeScript, production builds and the 45-surface design
   contract passed in private Daytona environments. The full application unit
   suite passed 268 tests during this work; focused storm/Blackwater checks
   passed 17/17 and weather-receipt fixtures passed 18/18. Desktop/mobile
   gameplay recordings and proof-page captures were inspected. Physical-device
   Safari, audio and thermal behavior remain unverified.
+- **Production deployment:** `https://pir8app.netlify.app` was rebuilt and
+  deployed on December 21 (deploy `6b296629e35e1f2b842e8d29`). Remote smoke
+  returned HTTP 200 for `/`, `/proof`, `/blitz`, `/actions.json` and the IDL;
+  the Byte smoke passed 7/7 against production.
 - **Byte track:** machine-playable practice-skirmish API plus spectator
   links remains documented in `docs/BYTE_MANIFEST.md` and `docs/BYTE_SMOKE.md`.
 
@@ -318,7 +327,7 @@ pnpm check-contract
 - Real-time updates via Helius WebSocket
 - Multi-wallet support (Phantom, Solflare, Backpack)
 
-**Current priority:** [Integrate weather, trade and interception into ordinary matches](./plans/living-treasure-sea.md). Prove that an authenticated forecast activates at the correct round boundary and prices the next Voyage payout exactly once before competitive rollout.
+**Current priority:** [Integrate weather, trade and interception into ordinary matches](./plans/living-treasure-sea.md). The authenticated forecast/activation/rate path is now live on devnet; the next chain evidence milestone is a positive claimed-route payout priced by that forecast, followed by hidden orders and independent score validation before competitive rollout.
 
 **See [docs/VISION.md](./docs/VISION.md) for the current roadmap**
 

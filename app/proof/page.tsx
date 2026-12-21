@@ -4,6 +4,8 @@ import { SOLANA_CONFIG } from "@/utils/constants";
 import {
   RECORDED_CALLBACK_URL,
   REQUEST_SIGNATURE,
+  VOYAGE_FORECAST_ACTIVATION_URL,
+  VOYAGE_ORACLE_RATE_URL,
   VRF_DEBUG_SETTLE_URL,
 } from "@/lib/weatherProof";
 import { inspectWeatherReceipt } from "@/lib/server/weatherReceipt.mjs";
@@ -162,8 +164,9 @@ export default async function ProofPage({
           </p>
           {signature === REQUEST_SIGNATURE && (
             <p style={{ margin: "0 0 10px", fontSize: 14, color: "#b8ab8a" }}>
-              Game 808343882 · Casual · December 21, 2026 — the callback wrote weather to a waiting
-              game. It does not demonstrate a Voyage payout.
+              Game 808343884 · active Voyage · December 21, 2026 — the callback queued Calm for
+              five rounds. The follow-up rounds activated that forecast and settled at the oracle-priced
+              6 gold/port rate. No route had been claimed, so this does not demonstrate a positive payout.
             </p>
           )}
           {REQUEST_BASE58.test(signature) ? (
@@ -233,6 +236,18 @@ export default async function ProofPage({
             </>
           )}
           <ul style={{ margin: 0, paddingLeft: 20, fontSize: 14, lineHeight: 1.8, color: "#b8ab8a" }}>
+            <li>
+              <a href={VOYAGE_FORECAST_ACTIVATION_URL} style={{ color: "#4fb8a8" }} rel="noreferrer noopener" target="_blank">
+                Forecast activation wrap
+              </a>{" "}
+              — the next round boundary made queued Calm active.
+            </li>
+            <li>
+              <a href={VOYAGE_ORACLE_RATE_URL} style={{ color: "#4fb8a8" }} rel="noreferrer noopener" target="_blank">
+                Oracle-priced settlement wrap
+              </a>{" "}
+              — settlement logs use the Calm 6 gold/port rate; payout is 0 because no route was claimed.
+            </li>
             <li>
               <a href={VRF_DEBUG_SETTLE_URL} style={{ color: "#4fb8a8" }} rel="noreferrer noopener" target="_blank">
                 Manual comparison from another game (not VRF)

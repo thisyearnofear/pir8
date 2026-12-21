@@ -24,7 +24,9 @@ schemes remain future work.
 
 ## Inspect a separate live draw
 
-Open the logbook's **Devnet evidence (separate from practice)** link. The default `/proof` receipt is for Casual game `808343882`, not the practice chart. Open the request at slot `535557172`, then the successful oracle delivery at `535557175`. Show `CallbackWeatherRandomness` and `Weather settled: Calm for 4 turns`. The weather tracker links both transactions. This verifies a real weather draw, not the scripted storm or a Voyage payout.
+Open the logbook's **Devnet evidence (separate from practice)** link. The default `/proof` receipt is for active Voyage game `808343884`, not the practice chart. Open the setup/request at slot `535588565`, then the authenticated callback at `535588568` (`Weather queued for next round: Calm for 5 rounds`). Follow the first wrap at `535588588` and second wrap at `535588592` (`rate=6`). This verifies the deployed oracle forecast, activation and settlement-rate path. It still does not verify a positive payout — no route had been claimed — and it never verifies the scripted Blackwater storm.
+
+Earlier Casual game `808343882` remains useful as the first simple callback proof: request at slot `535557172`, delivery at `535557175`, `Weather settled: Calm for 4 turns`.
 
 ## Archive note
 

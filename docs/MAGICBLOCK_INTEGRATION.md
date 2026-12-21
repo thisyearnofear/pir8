@@ -1,6 +1,6 @@
 # MagicBlock Integration Plan
 
-**Status:** MagicBlock VRF delivered **Calm for 4 turns** to the deployed PIR8 program on Solana devnet. This proves the weather callback on a waiting Casual game. It does not prove a port payout, private execution, or the source of the scripted Blackwater storm. Voyage round settlement, attempt IDs and the default denial of manual settlement are local source changes, not a deployed upgrade.
+**Status:** the upgraded Voyage weather path is **live on Solana devnet**. MagicBlock first delivered **Calm for 4 turns** to a waiting Casual game; after the canonical program upgrade, active Voyage game `808343884` received an authenticated callback that queued **Calm for 5 rounds**, saw that forecast activate at the next round boundary, and logged automatic settlement at the oracle-priced **6 gold/port** rate. This proves the deployed callback, queueing and round-rate path. It does **not** yet prove a positive claimed-route payout, private execution, or the source of the scripted Blackwater storm.
 
 Last reviewed: 2026-12-21
 
@@ -19,6 +19,23 @@ node scripts/inspect-weather-request.mjs 3BHH1K8LDTyvw9XinieAbQQUSchCCxT2WDUC332
 ```
 
 The inspector checks finalized transaction metadata against the SDK's scoped request layout and the deployed callback instruction. It verifies the successful direct VRF-to-PIR8 invocation, matching argument, addresses, settlement log in that invocation and tracker counters. It relies on Solana RPC and the VRF program's own proof verification; it does not independently verify the cryptographic proof. It deliberately declines certification for multi-request games or ambiguous history (including a request outside the last 12 tracker transactions). Use `/proof?request=<signature>` to inspect another PIR8 request. `--require-callback` exits 1 if the request is valid but no delivery is certified, 2 for invalid input or unavailable evidence.
+
+### Program upgrade and active Voyage proof: game 808343884
+
+1. [Canonical program upgrade](https://explorer.solana.com/tx/HXLSBzFHKHiWYArsASjHvjBANoncmDLgEGEHv6Zpr4pYua6exWj5ByxGgQfPZXy4uzr4w2ZGS3YVnRGruZZq4Cc?cluster=devnet) at **535578595**. The deployed ProgramData length is 427,400 bytes; the bytes after the 45-byte loader header hash to `95742d79384866830e1aaa96c411981caa495188d1d5157ce55dd0f5c2f1539e`, matching the production artifact built without `dev-weather-debug`. Current devnet requires sBPFv3 for new deployments/upgrades (SIMD-0500), so the artifact was built with platform-tools v1.58 using `--arch v3` and deployed with an Agave 4.5 CLI.
+2. [Active Voyage setup and weather request](https://explorer.solana.com/tx/292Pzygp9tGgsLcbaWam71vXQeyppiEABwfzrnWnnKCKSWpL2Fw9QN7PaQYQaLsXi1PaZh6vGQMjebRdMcarf4FG?cluster=devnet) at **535588565**. One atomic transaction created game `808343884`, joined two players, started the Voyage and made a scoped high-priority request. The unsigned simulation matched the signed debit exactly: **227,963,375 devnet lamports** including game rent, the weather tracker, two 0.1 SOL entry fees, the oracle fee and network fee. The disposable game's entry fees remain locked in that test game.
+3. [Authenticated Voyage callback](https://explorer.solana.com/tx/pp5GRRndoQan1HwXi26p5dp9F3BHzhyjtSVGvhLFpAWa8RActvCF4EotCyHb9fEGXbRnWfPLxDSzSH8pZpyoMCn?cluster=devnet) at **535588568**. The direct VRF-to-PIR8 logs show `CallbackWeatherRandomness` then `Weather queued for next round: Calm for 5 rounds`. PIR8 consumed **316,002** inner compute units; the complete VRF instruction consumed **349,442 of 399,851** CU. This is the real post-upgrade budget measurement.
+4. [First round wrap](https://explorer.solana.com/tx/i9zCNvTbVUwqBJNBhZF1Tfo3WxdbQFx9v1XBC2AHPi2BV2wLrUvQvK6Wapoyn1XhRHVG5rmxpfQiM41xZ9yVXG9?cluster=devnet) at **535588588**. Round 1 settled at the outgoing base rate 5, then the authenticated Calm forecast activated for five rounds.
+5. [Oracle-priced settlement wrap](https://explorer.solana.com/tx/5vAhBd8WMGKA7iWShRJ1rrRuuZa35tPzLPpSp1nGsCAZ1uqaS9kKCwxuUpDhsMaCEWkmAWt7aUEoq3oSWVj4Tot1?cluster=devnet) at **535588592**. Round 2's automatic settlement logs use `rate=6`, the Calm port rate. The wrap instruction performing settlement consumed **32,649 CU**. Because neither test captain had claimed a route, the logged payout was `0g 0c 0s`; this verifies the deployed settlement pass and oracle-priced rate, not a positive economic payout.
+
+Reproduce the Voyage setup simulation or inspect the request read-only:
+
+```sh
+node scripts/prove-voyage-weather.mjs --preview <public-payer> <new-game-id> <seed>
+node scripts/inspect-weather-request.mjs 292Pzygp9tGgsLcbaWam71vXQeyppiEABwfzrnWnnKCKSWpL2Fw9QN7PaQYQaLsXi1PaZh6vGQMjebRdMcarf4FG --require-callback
+```
+
+`--preview` requires a fresh unused game ID; do not recreate the already-used `808343884` account. `--send-once` signs only after the same cost check and requires separate approval.
 
 ### Earlier requests and negative controls
 
@@ -66,14 +83,15 @@ Only after separate approval, replacing `--preview` with `--send-once` signs and
 - `debug_settle_weather` is denied by default and compiles in only with the
   `dev-weather-debug` Cargo feature.
 - The frontend reads the new economy only when
-  `NEXT_PUBLIC_CHAIN_WEATHER_ECONOMY=true` — set it **after** the canonical
-  program upgrade ships and the app is rebuilt.
+  `NEXT_PUBLIC_CHAIN_WEATHER_ECONOMY=true`. Production was rebuilt with this
+  enabled after the canonical upgrade; `NEXT_PUBLIC_ENABLE_WEATHER_DEBUG`
+  remains false.
 
-## Weather in regular play (implemented locally)
+## Weather in regular play (deployed for new Voyage accounts)
 
 Follow the [main-game plan](../plans/living-treasure-sea.md). The barometer shows the active forecast; the ledger shows the queued one. The round receipt explains what a port earned, what an interception denied and which forecast priced the round. Practice labels scripted or simulated conditions. Only competitive state with an authenticated source can claim an oracle outcome.
 
-Request -> pending -> authenticated callback -> queued forecast -> next eligible round -> expiry. In local `Voyage` games the matching callback logs `Weather queued` and parks the forecast in the mode's `queued` slot — it reprices **the next round**, never the live one; a legacy game (or a Voyage game still `waiting`) logs `Weather settled` and applies immediately. New requests are refused while a forecast is queued, and `debug_settle_weather` is denied for Voyage entirely. Legacy accounts keep manual `collect_resources` at the flat 5; Voyage creation emits `{ voyage: { intercepts: [0;4], queued: null } }` only for new Casual games behind `NEXT_PUBLIC_CHAIN_WEATHER_ECONOMY`, and the client reads rules from the **account's mode** (`rulesVersion: 2`), not the flag. `reset_game` refuses Voyage accounts so stale oracle attempts can't be replayed into a fresh match.
+Request -> pending -> authenticated callback -> queued forecast -> next eligible round -> expiry. In active `Voyage` games the matching callback logs `Weather queued` and parks the forecast in the mode's `queued` slot — it reprices **the next round**, never the live one; a legacy game (or a Voyage game still `waiting`) logs `Weather settled` and applies immediately. New requests are refused while a forecast is queued, and `debug_settle_weather` is denied for Voyage entirely. Legacy accounts keep manual `collect_resources` at the flat 5; Voyage creation emits `{ voyage: { intercepts: [0;4], queued: null } }` only for new Casual games behind `NEXT_PUBLIC_CHAIN_WEATHER_ECONOMY`, and the client reads rules from the **account's mode** (`rulesVersion: 2`), not the flag. `reset_game` refuses Voyage accounts so stale oracle attempts can't be replayed into a fresh match.
 
 Toolchain note: the [compatibility spike](../plans/blitz-vrf-spike-plan.md) used Anchor 0.32.1 and `ephemeral-rollups-sdk@0.18.0` with `anchor-compat,vrf`. It compiled to BPF and produced accepted devnet VRF requests on 2026-11-27.
 
@@ -90,10 +108,10 @@ Sources: MagicBlock status API (`vrf_oracle` Operational on all devnet regions, 
   - callback binds effects to the expected request identity (match stored seed/nonce), rejects superseded requests, and is idempotent (duplicate callbacks must not settle twice);
   - UI exposes `randomness pending` as a first-class state, never a final result.
 - Use DEFAULT_QUEUE on Solana. Test DEFAULT_EPHEMERAL_QUEUE only with compatible writable accounts on the same ER; switching a queue address is not a migration or a guaranteed fix.
-- **Compute budget:** the isolated spike's debug probe simulated at 849 CU. That is not a budget for the canonical game. The December 21 delivery logged **295,622 CU** for PIR8 and **330,751 CU** for the VRF instruction including that CPI, with a 400,000 CU transaction limit. Re-measure an active Voyage before rollout. The successful priority request does not establish why standard requests were not delivered.
+- **Compute budget:** the isolated spike's debug probe simulated at 849 CU. That is not a budget for the canonical game. The real post-upgrade active-Voyage callback consumed **316,002 CU** inside PIR8 and **349,442 of 399,851 CU** for the complete VRF instruction. It fits current devnet, but the margin is not a latency or future-upgrade guarantee. The successful priority request does not establish why standard requests were not delivered.
 - **Isolated spike:** MagicSVM demonstrated a local callback for the spike, not a live oracle result for PIR8. The reason the devnet request did not settle remains unknown.
 
-## Competitive architecture (proposed, not deployed)
+## Competitive privacy architecture (proposed, not deployed)
 
 Start with base-layer VRF. Test the delegated path separately. Require a successful request, scoped callback for the matching attempt and a receipt showing the expected economic effect. Local tests do not demonstrate hosted fulfillment.
 

@@ -1,6 +1,8 @@
 # Production site: https://pir8app.netlify.app (manual CLI deploys;
 # the site is not connected to the GitHub repo, so pushes do not auto-deploy).
-# Deploy with: netlify deploy --prod --build --site <site-id>
+# Deploy after a production build with: netlify deploy --prod --no-build --site <site-id>
+# Remote builds require connecting the Netlify site to the Git repository; until then,
+# keep heavyweight builds in the approved remote environment and deploy only artifacts.
 # The Essential Next.js plugin is auto-installed and serves all routes
 # (including /api/*) through the Next.js Server Handler.
 [build]

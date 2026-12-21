@@ -218,7 +218,7 @@ Full research notes and proof links are in [MAGICBLOCK_INTEGRATION.md](./MAGICBL
 
 ### 1. MagicBlock VRF (live devnet request and callback)
 
-The deployed `request_weather_randomness` / `callback_weather_randomness` pair settled Calm for four turns on Casual game `808343882`. `WeatherControl` polls the `WeatherState` PDA but counters also include manual actions. `/proof?request=<signature>` and the read-only CLI share `src/lib/server/weatherReceipt.mjs` to verify the matching finalized callback separately. The deployed manual debug path is not oracle proof. Local source denies it by default; the upgraded Voyage rules have not been deployed.
+The deployed `request_weather_randomness` / `callback_weather_randomness` pair first settled Calm for four turns on Casual game `808343882`. After the December 21 sBPFv3 upgrade, active Voyage game `808343884` received an authenticated callback that queued Calm for five rounds; the first wrap activated that forecast and the second wrap logged automatic settlement at the oracle-priced 6 gold/port rate. `WeatherControl` polls the `WeatherState` PDA but counters can include legacy manual actions. `/proof?request=<signature>` and the read-only CLI share `src/lib/server/weatherReceipt.mjs` to verify the matching finalized callback separately. The production program was built without `dev-weather-debug`; manual debug settlement is not oracle proof and is denied for Voyage.
 
 ### 2. Ephemeral Rollup match sessions (designed, not implemented)
 
