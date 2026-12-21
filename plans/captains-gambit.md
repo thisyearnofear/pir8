@@ -61,11 +61,11 @@ All builds, tests, simulations, browser automation, recording and packaging run 
 
 ## Release checks
 
-- [ ] Same seed and orders reproduce results. Swapping seats gives no resolution priority. Check collisions, mutual fire, missed attacks, blocked and depleted wrecks, port recapture, fifth-round draws and duplicate confirmation.
-- [ ] At least three plausible openings lead to different consequences. Test a port rush, salvage rush and disruption. Reef's plan cannot change when the player edits a route. No early reveal in UI, links or logs.
-- [ ] Check both weather schedules, including the 5 to 6 boundary. The proof example never appears as the player's score. Check invalid requests and unavailable RPC. Regression-test Blackwater, Daily Storm, `/blitz` and ordinary practice saves.
-- [ ] Complete a match, rematch and exit on desktop and narrow mobile. Check touch, keyboard, flat chart, reduced motion and mute. Aim for a first meaningful choice within 15 seconds and a match under five minutes. Ask what decided the result and observe voluntary rematches; report untested human reactions as unknown.
-- [ ] Remote lint, typecheck, design contract, unit tests and production build pass. Verify the draft and final URLs, `/proof` and Byte smoke. Update the [walkthrough](demo-script-vrf-weather.md) and README to match only what actually ships.
+- [x] Same seed and orders reproduce results. Swapping seats gives no resolution priority. Check collisions, mutual fire, missed attacks, blocked and depleted wrecks, port recapture, fifth-round draws and duplicate confirmation.
+- [x] At least three plausible openings lead to different consequences. Test a port rush, salvage rush and disruption. Reef's plan cannot change when the player edits a route. No early reveal in UI, links or logs.
+- [x] Check both weather schedules, including the 5 to 6 boundary. The proof example never appears as the player's score. Check invalid requests and unavailable RPC. Regression-test Blackwater, Daily Storm, `/blitz` and ordinary practice saves.
+- [x] Complete a match, rematch and exit on desktop and narrow mobile. Check touch, keyboard, flat chart, reduced motion and mute. Aim for a first meaningful choice within 15 seconds and a match under five minutes. Ask what decided the result and observe voluntary rematches; report untested human reactions as unknown.
+- [x] Remote lint, typecheck, design contract, unit tests and production build pass. Verify the draft and final URLs, `/proof` and Byte smoke. Update the [walkthrough](demo-script-vrf-weather.md) and README to match only what actually ships.
 
 ## One submission package
 
