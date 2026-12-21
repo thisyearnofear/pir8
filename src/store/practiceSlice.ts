@@ -457,17 +457,14 @@ export const createPracticeSlice: StateCreator<
         scenario.gameMap.cells.flat().map((cell) => cell.coordinate),
       );
 
-      // Open with the sloop selected: the console shows a real order
-      // vocabulary immediately instead of an empty pick-a-ship prompt.
-      const firstTideShip = scenario.players
-        .find((p) => p.publicKey === GAMBIT_TIDE)
-        ?.ships.find((sh) => sh.health > 0);
-
       set({
         gameState: scenario,
         gameMode: "practice",
         isAIvsAIMode: false,
-        selectedShipId: firstTideShip?.id ?? null,
+        // Blackwater opens unselected on purpose: round one is the console
+        // broadside, and a pre-selected sloop would let a stray water tap
+        // sail off-script.
+        selectedShipId: null,
         gambitStagedOrders: {},
         scannedCoordinates: initialScanned,
         scanChargesRemaining: 3,
