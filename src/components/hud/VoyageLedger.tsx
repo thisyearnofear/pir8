@@ -504,7 +504,9 @@ export default function VoyageLedger({
 
         {entry && shipId ? (
           <div className="voyage-choices">
-            {entry.orders.map((opt) => {
+            {entry.orders
+              .filter((opt) => opt.valid && opt.kind !== "sail")
+              .map((opt) => {
               const stagedOrder = gambitStagedOrders[shipId];
               const isStaged =
                 !!stagedOrder &&
@@ -572,7 +574,8 @@ export default function VoyageLedger({
         )}
         {gameState.turnNumber === 1 && (
           <p className="gambit-hint">
-            Seal both orders — Reef seals theirs first.{" "}
+            Seal both orders — tap a marked destination on the chart, or pick
+            below. Reef seals theirs first.{" "}
             {gambitForecast === "scripted"
               ? "Scripted practice"
               : "A what-if on a recorded devnet forecast"}{" "}
