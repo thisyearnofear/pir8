@@ -546,8 +546,27 @@ export default function VoyageLedger({
           <p className="gambit-note">Select a ship to seal its order.</p>
         ) : null}
 
+        {gambitNext && (
+          <p className="gambit-next">
+            Next: {gambitNext.label} · {gambitNext.rate}g/port
+          </p>
+        )}
+        {gameState.turnNumber === 1 && (
+          <p className="gambit-hint">
+            Seal both orders — tap a marked destination on the chart, or pick
+            below. Reef seals theirs first.{" "}
+            {gambitForecast === "scripted"
+              ? "Scripted practice"
+              : "A what-if on a recorded devnet forecast"}{" "}
+            — nothing is written on-chain.
+          </p>
+        )}
+
         {gambit.livingShips.length > 0 && (
-          <>
+          /* The confirmation never scrolls out of reach: sticky bottom keeps
+             it pinned to the scrollport edge until the console's own end
+             arrives. It must stay the final element of the console column. */
+          <div className="gambit-confirm-bar">
             <p className="gambit-summary">{gambit.summary}</p>
             <div className="voyage-choices">
               <button
@@ -564,23 +583,7 @@ export default function VoyageLedger({
                 Confirm orders
               </button>
             </div>
-          </>
-        )}
-
-        {gambitNext && (
-          <p className="gambit-next">
-            Next: {gambitNext.label} · {gambitNext.rate}g/port
-          </p>
-        )}
-        {gameState.turnNumber === 1 && (
-          <p className="gambit-hint">
-            Seal both orders — tap a marked destination on the chart, or pick
-            below. Reef seals theirs first.{" "}
-            {gambitForecast === "scripted"
-              ? "Scripted practice"
-              : "A what-if on a recorded devnet forecast"}{" "}
-            — nothing is written on-chain.
-          </p>
+          </div>
         )}
       </div>
     );

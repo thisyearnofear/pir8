@@ -838,6 +838,23 @@
   text-align: center;
 }
 
+/* The one primary action of the paired round, pinned inside the scrolling
+   console: sticky to the scrollport's bottom edge until the console's own
+   end arrives, so a tall order vocabulary never buries it. Ivory-backed so
+   the vocabulary scrolling beneath cannot ghost through. */
+.gambit-confirm-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding-top: 4px;
+  background: #faf1d9;
+}
+
 .gambit-hint {
   margin: 0;
   max-width: 46ch;
