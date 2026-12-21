@@ -448,6 +448,15 @@ export default function GameShell() {
 
     if (isPracticeMode) {
       if (selectedShipId) {
+        // Captain's Gambit never moves through the sequential practice
+        // action — a tap on unmarked water is not an order, so say so
+        // instead of evaporating.
+        if (gameState?.scenario?.id === "gambit") {
+          handleGameEvent(
+            "No route leads there — tap a marked destination to seal the order.",
+          );
+          return;
+        }
         const success = await handlePracticeMove(selectedShipId, coordinate);
         if (success) {
           handleGameEvent("Ship moved successfully!");
