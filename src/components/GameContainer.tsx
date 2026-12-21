@@ -10,7 +10,7 @@
 
 'use client';
 
-import { useEffect, useCallback, useState } from 'react';
+import { useEffect, useCallback, useState, type ReactNode } from 'react';
 import { useMobileOptimized } from '@/hooks/useMobileOptimized';
 import { Haptic } from '@/utils/haptics';
 import { MobileGameLayout } from './GameLayout/MobileGameLayout';
@@ -23,6 +23,8 @@ import { Ship } from '@/types/game';
 import { useGame } from '@/contexts/GameContext';
 import { usePirateGameStore } from '@/store/gameStore';
 import { useAutofocusOnShow } from '@/hooks/useAutofocus';
+import PirateMap from './PirateMap';
+import { portGold } from '@/lib/engine/weather';
 
 // =============================================================================
 // TYPES
@@ -43,6 +45,8 @@ export interface GameContainerProps {
   onStartGame?: () => Promise<void>;
   /** True while the welcome modal is up — the in-game coach waits for it. */
   onboardingActive?: boolean;
+  /** Compact practice controls rendered inside the Voyage ledger. */
+  practiceTools?: ReactNode;
 }
 
 // =============================================================================
@@ -78,6 +82,7 @@ export default function GameContainer(props: GameContainerProps) {
 
   const { isMobile } = useMobileOptimized();
   const scanCoordinate = usePirateGameStore((state) => state.scanCoordinate);
+  const scannedCoordinates = usePirateGameStore((state) => state.scannedCoordinates);
 
   // Local UI state
   const [showTutorial, setShowTutorial] = useState(false);
@@ -179,8 +184,9 @@ export default function GameContainer(props: GameContainerProps) {
   const handleCollectResources = useCallback(async (): Promise<boolean> => {
     if (!gameState || !isMyTurn) return false;
     // Practice economies accrue from controlled territories at the turn
-    // boundary; the collect instruction is an on-chain mechanic.
-    if (isPracticeMode) return false;
+    // boundary; the collect instruction is an on-chain mechanic — and v2
+    // voyages reject it outright since income settles automatically.
+    if (isPracticeMode || gameState.rulesVersion === 2) return false;
     return collectResources(Number(gameState.gameId), wallet);
   }, [gameState, isMyTurn, isPracticeMode, collectResources, wallet]);
 
@@ -198,6 +204,8 @@ export default function GameContainer(props: GameContainerProps) {
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    // Hotkeys stay out of a summoned native dialog (the voyage logbook).
+    if (document.querySelector('dialog[open]')) return;
 
     switch (e.key.toLowerCase()) {
       case 'e':
@@ -212,7 +220,7 @@ export default function GameContainer(props: GameContainerProps) {
         }
         break;
       case 'c':
-        if (isMyTurn && !isPracticeMode) {
+        if (isMyTurn && !isPracticeMode && gameState?.rulesVersion !== 2) {
           Haptic.light();
           handleCollectResources();
         }
@@ -230,14 +238,42 @@ export default function GameContainer(props: GameContainerProps) {
   // =============================================================================
 
   if (gameState?.gameStatus === 'completed') {
+    // Scenario endings keep the final chart on the table — inert, behind the
+    // vellum verdict, so the sea reads through the overlay.
+    const scenarioMap = gameState.scenario && gameState.gameMap ? (
+      <div inert className="voyage-table" aria-hidden="true">
+        <div className="voyage-water">
+          <PirateMap
+            gameMap={gameState.gameMap}
+            ships={gameState.players
+              .flatMap((p) => p.ships || [])
+              .filter((s) => s.health > 0)}
+            players={gameState.players}
+            onCellSelect={() => {}}
+            isMyTurn={false}
+            currentPlayerPK={currentPlayer?.publicKey}
+            scannedCoordinates={scannedCoordinates ? Array.from(scannedCoordinates) : []}
+            turnNumber={gameState.turnNumber}
+            weather={gameState.globalWeather}
+            lastEvent={gameState.eventLog[gameState.eventLog.length - 1]}
+            portRate={portGold(gameState.globalWeather)}
+            voyage
+            fitTable
+          />
+        </div>
+      </div>
+    ) : null;
     return (
-      <VictoryScreen
-        gameState={gameState}
-        currentPlayerPK={currentPlayer?.publicKey}
-        onNewGame={onNewGame}
-        onReturnToLobby={onReturnToLobby}
-        isPracticeMode={isPracticeMode}
-      />
+      <>
+        {scenarioMap}
+        <VictoryScreen
+          gameState={gameState}
+          currentPlayerPK={currentPlayer?.publicKey}
+          onNewGame={onNewGame}
+          onReturnToLobby={onReturnToLobby}
+          isPracticeMode={isPracticeMode}
+        />
+      </>
     );
   }
 
@@ -273,21 +309,28 @@ export default function GameContainer(props: GameContainerProps) {
       onScanCoordinate: isPracticeMode ? undefined : handleScanCoordinate,
     };
 
+    const isScenario = !!gameState.scenario;
     return (
       <>
-        <VictoryProgress gameState={gameState} currentPlayer={currentPlayer} />
-        <FirstTimeTutorial
-          isVisible={showTutorial}
-          onComplete={handleTutorialComplete}
-          onSkip={handleTutorialSkip}
-        />
-        
+        {!isScenario && (
+          <VictoryProgress gameState={gameState} currentPlayer={currentPlayer} />
+        )}
+        {!isScenario && (
+          <FirstTimeTutorial
+            isVisible={showTutorial}
+            onComplete={handleTutorialComplete}
+            onSkip={handleTutorialSkip}
+          />
+        )}
+
+        {!isScenario && (
         <ContextualHints
           hints={hintTrigger ? [HINT_TEMPLATES[hintTrigger.type as keyof typeof HINT_TEMPLATES] as any].filter(Boolean) : []}
           onDismiss={handleHintDismiss}
           isVisible={!!hintTrigger}
         />
-        
+        )}
+
         {isMobile ? (
           <MobileGameLayout {...mergedProps as any} />
         ) : (

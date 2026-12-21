@@ -19,7 +19,7 @@ import {
 } from "./shipAbilities";
 import { coordinateToString, stringToCoordinate, calculateDistance } from "./engine/utils";
 import { MapEngine } from "./engine/map";
-import { WeatherEngine } from "./engine/weather";
+import { territoryIncome, settleRoutes, canIntercept } from "./engine/weather";
 import { CombatEngine } from "./engine/combat";
 import { ResourceEngine } from "./engine/resources";
 import { VictoryEngine } from "./engine/victory";
@@ -221,8 +221,29 @@ export class PirateGameManager {
       };
     }
 
+    // Rules v2 acts only through the captain holding the helm, and only
+    // while the match is actually live.
+    if (gameState.rulesVersion === 2) {
+      const helm = gameState.players[gameState.currentPlayerIndex];
+      if (
+        gameState.gameStatus !== "active" ||
+        helm?.publicKey !== player ||
+        !helm.isActive ||
+        !helm.ships.some((s) => s.health > 0)
+      ) {
+        return {
+          updatedGameState: gameState,
+          success: false,
+          message: "Not your turn",
+        };
+      }
+    }
+
     let result: { updatedGameState: GameState; success: boolean; message: string };
     switch (type) {
+      case "intercept_route":
+        result = this.processInterceptRouteAction(gameState, action);
+        break;
       case "move_ship":
         result = this.processShipMovementAction(gameState, action);
         break;
@@ -326,14 +347,6 @@ export class PirateGameManager {
       };
     }
 
-    // Apply weather modifier to movement
-    const baseSpeed = ship.speed;
-    const _modifiedSpeed = WeatherEngine.applyWeatherModifiers(
-      baseSpeed,
-      "movement",
-      gameState.globalWeather || ({ type: 'clear', effect: {}, duration: 0 } as any)
-    );
-
     const moveResult = {
       success: true,
       updatedShip: { ...ship, position: { x: toPosition.x, y: toPosition.y } },
@@ -434,7 +447,59 @@ export class PirateGameManager {
     };
   }
 
-  static advanceTurn(gameState: GameState): GameState {
+  /**
+   * Public intercept order: a frigate within two squares of a port or wreck
+   * it does not own denies that route's gold at the next settlement.
+   * Consumes the captain's normal action for the round.
+   */
+  static processInterceptRouteAction(
+    gameState: GameState,
+    action: GameAction,
+  ): { updatedGameState: GameState; success: boolean; message: string } {
+    const { data, player } = action;
+    const { shipId, toCoordinate } = data;
+    const captain = gameState.players.find((p) => p.publicKey === player);
+    if (!captain || !shipId || !toCoordinate) {
+      return {
+        updatedGameState: gameState,
+        success: false,
+        message: "Missing intercept order",
+      };
+    }
+    if (!canIntercept(gameState, captain, shipId, toCoordinate)) {
+      return {
+        updatedGameState: gameState,
+        success: false,
+        message: "Cannot intercept that route",
+      };
+    }
+    return {
+      updatedGameState: {
+        ...gameState,
+        intercepts: {
+          ...(gameState.intercepts ?? {}),
+          [player]: toCoordinate,
+        },
+      },
+      success: true,
+      message: `Intercept ordered on ${toCoordinate}`,
+    };
+  }
+
+  static canIntercept(
+    gameState: GameState,
+    captain: Player,
+    shipId: string,
+    coordinate: string,
+  ): boolean {
+    return canIntercept(gameState, captain, shipId, coordinate);
+  }
+
+  static advanceTurn(
+    gameState: GameState,
+    nextWeather: () => WeatherEffect = () => PirateGameManager.generateRandomWeather(),
+  ): GameState {
+    if (gameState.gameStatus === "completed") return gameState;
     const MAX_SCAN_CHARGES = 5;
 
     const updatedPlayers = gameState.players.map((player) => ({
@@ -453,36 +518,92 @@ export class PirateGameManager {
       (gameState.currentPlayerIndex + 1) % updatedPlayers.length;
     let turnNumber = gameState.turnNumber;
     let updatedWeather = gameState.globalWeather;
+    let playersWithIncome = updatedPlayers;
 
-    if (nextPlayerIndex === 0) {
+    // Skip eliminated players first (bounded), so a dead tail player can't
+    // hide the fact that the index actually wrapped.
+    for (let i = 0; i < updatedPlayers.length; i++) {
+      const candidate = updatedPlayers[nextPlayerIndex];
+      if (
+        candidate?.isActive &&
+        candidate.ships.some((ship) => ship.health > 0)
+      ) {
+        break;
+      }
+      nextPlayerIndex = (nextPlayerIndex + 1) % updatedPlayers.length;
+    }
+
+    // Landing at or behind the current index — including after skipping a
+    // dead final player — means a full round completed.
+    let settled: Pick<
+      GameState,
+      "players" | "gameMap" | "lastIncome" | "intercepts"
+    > | null = null;
+    if (nextPlayerIndex <= gameState.currentPlayerIndex) {
       turnNumber++;
 
-      if (updatedWeather && updatedWeather.duration > 0) {
+      if (gameState.rulesVersion === 2) {
+        // Route settlement: one automatic payout per round from actual map
+        // ownership, priced at the outgoing forecast, with interception.
+        settled = settleRoutes({
+          ...gameState,
+          players: updatedPlayers,
+        });
+        playersWithIncome = settled.players;
+      } else {
+        // Passive territory income, paid once per completed round to every
+        // player still in the game, priced at the weather that was active
+        // during it.
+        playersWithIncome = updatedPlayers.map((player) => {
+          if (!player.isActive || !player.ships.some((ship) => ship.health > 0)) {
+            return player;
+          }
+          const income = territoryIncome(
+            gameState.gameMap,
+            player.publicKey,
+            gameState.globalWeather,
+          );
+          return {
+            ...player,
+            resources: {
+              ...player.resources,
+              gold: player.resources.gold + income.gold,
+              crew: player.resources.crew + income.crew,
+              supplies: player.resources.supplies + income.supplies,
+            },
+          };
+        });
+      }
+
+      if (gameState.scenario && turnNumber > gameState.scenario.rounds) {
+        // Scripted charts end on the last settlement — no random sequel
+        // forecast is drawn for a match that is already scored.
+        updatedWeather = undefined;
+      } else if (updatedWeather && updatedWeather.duration > 0) {
         updatedWeather = {
           ...updatedWeather,
           duration: updatedWeather.duration - 1,
         };
 
-        if (updatedWeather.duration === 0 || Math.random() < 0.15) {
-          updatedWeather = this.generateRandomWeather();
+        if (updatedWeather.duration === 0) {
+          updatedWeather = this.rollNextWeather(gameState, nextWeather);
         }
       } else {
-        updatedWeather = this.generateRandomWeather();
-      }
-    }
-
-    let nextPlayer = gameState.players[nextPlayerIndex];
-    while (nextPlayer && nextPlayer.ships.every((ship) => ship.health === 0)) {
-      nextPlayerIndex = (nextPlayerIndex + 1) % gameState.players.length;
-      nextPlayer = gameState.players[nextPlayerIndex];
-      if (nextPlayerIndex === gameState.currentPlayerIndex) {
-        break;
+        updatedWeather = this.rollNextWeather(gameState, nextWeather);
       }
     }
 
     const advancedState: GameState = {
       ...gameState,
-      players: updatedPlayers,
+      players: playersWithIncome,
+      gameMap: settled?.gameMap ?? gameState.gameMap,
+      lastIncome: settled?.lastIncome ?? gameState.lastIncome,
+      // Scenario matches keep every round's receipts for the closing log.
+      incomeHistory:
+        gameState.scenario && settled?.lastIncome
+          ? [...(gameState.incomeHistory ?? []), settled.lastIncome]
+          : gameState.incomeHistory,
+      intercepts: settled?.intercepts ?? gameState.intercepts,
       currentPlayerIndex: nextPlayerIndex,
       turnNumber,
       turnTimeRemaining: GAME_CONFIG.TURN_TIMEOUT,
@@ -490,6 +611,23 @@ export class PirateGameManager {
     };
 
     return VictoryEngine.checkGameEnd(advancedState).updatedGameState;
+  }
+
+  /**
+   * What blows in after the outgoing forecast expires. Scripted scenarios
+   * fix the sequel; everything else defers to the injected generator.
+   */
+  private static rollNextWeather(
+    gameState: GameState,
+    nextWeather: () => WeatherEffect,
+  ): WeatherEffect {
+    if (
+      gameState.scenario?.id === "blackwater" &&
+      gameState.globalWeather?.type === "trade_winds"
+    ) {
+      return { type: "storm", duration: 3, effect: {} };
+    }
+    return nextWeather();
   }
 
   static generateRandomWeather(): WeatherEffect {
@@ -594,6 +732,27 @@ export class PirateGameManager {
       };
     }
 
+    if (gameState.rulesVersion === 2) {
+      if (
+        territory.type !== "port" &&
+        territory.type !== "island" &&
+        territory.type !== "treasure"
+      ) {
+        return {
+          updatedGameState: gameState,
+          success: false,
+          message: "Nothing to claim here",
+        };
+      }
+      if (ship.health <= 0) {
+        return {
+          updatedGameState: gameState,
+          success: false,
+          message: "That ship is sunk",
+        };
+      }
+    }
+
     if (territory.owner === player) {
       return {
         updatedGameState: gameState,
@@ -625,7 +784,24 @@ export class PirateGameManager {
       };
     }
 
-    const updatedPlayers = [...gameState.players];
+    const updatedPlayers = gameState.players.map((p) => {
+      // A claim transfers ownership: drop the coordinate from the former
+      // owner's index so their territory count can't go stale.
+      if (
+        gameState.rulesVersion === 2 &&
+        territory.owner &&
+        p.publicKey === territory.owner &&
+        p.publicKey !== player
+      ) {
+        return {
+          ...p,
+          controlledTerritories: p.controlledTerritories.filter(
+            (c) => c !== toCoordinate,
+          ),
+        };
+      }
+      return p;
+    });
     const targetPlayer = updatedPlayers[playerIndex];
     if (!targetPlayer) {
       return {
@@ -748,6 +924,9 @@ export class PirateGameManager {
     return {
       ...gameState,
       gameStatus: "active",
+      // New practice matches sail under the integrated route rules; saved
+      // games keep whatever version they were written with.
+      rulesVersion: 2,
     };
   }
 

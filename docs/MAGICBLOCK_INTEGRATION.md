@@ -1,145 +1,117 @@
 # MagicBlock Integration Plan
 
-**Status:** PIR8 integrates VRF weather in its game program (devnet `2TZwkCc8ffz7NGWYF3koXyRm75DHq9VL9kvHxXZu8kLy`): `request_weather_randomness` / `callback_weather_randomness` plus a per-game `WeatherState` PDA (`pending_seed`/`request_count`/`fulfilled_count`, stale callbacks ignored). Proven 2026-11-27 end-to-end on devnet: game created, 3 sequential requests accepted on-chain (`2zeXTHpa…`, `4K8Q2SX…`, `ckyZGnt…`), retry state advancing, no false fulfillment — live fulfillment now depends only on the shared devnet oracle (silent at time of writing). Client loop is fully wired (`WeatherControl` widget + store actions) and demoable without the oracle via the authority-only `debug_settle_weather` instruction (game 8840044 settled to fog/2 turns on devnet; remove before competitive use). The pattern was first proven in the isolated spike (`spikes/vrf-compat-check`, devnet program `88YCejHKiTb1psuXt7nWjvf3L36GgQ14sWNWHqNtk2Qd`): Anchor 0.32.1 + `ephemeral-rollups-sdk@0.18` builds, requests are accepted on devnet with correct fees, MagicSVM delivers the callback in-process, and the callback body simulates at 849 CU. Shared-oracle fulfillment on devnet is the remaining ops question; see [VRF request lifecycle](#vrf-request-lifecycle-researched-2026-11-27) and `plans/blitz-vrf-spike-plan.md`.
+**Status:** MagicBlock VRF delivered **Calm for 4 turns** to the deployed PIR8 program on Solana devnet. This proves the weather callback on a waiting Casual game. It does not prove a port payout, private execution, or the source of the scripted Blackwater storm. Voyage round settlement, attempt IDs and the default denial of manual settlement are local source changes, not a deployed upgrade.
 
-Last reviewed: 2026-11-27
+Last reviewed: 2026-12-21
 
-## Why PIR8 fits Entertainment Finance
+## On-chain evidence as of 2026-12-21
 
-PIR8 already has the core Entertainment Finance shape:
+### Finalized request and callback: game 808343882
 
-- skill-based competitive play rather than pure chance;
-- entry fees, prize pools, and tournament economics;
-- persistent resources, territory control, and fleet progression;
-- weather, reefs, whirlpools, and combat variance that can use verifiable randomness;
-- session-key delegation and privacy-themed hidden-information gameplay;
-- challenge, spectator, replay, and leaderboard surfaces that make matches shareable.
+1. [Create game and request weather](https://explorer.solana.com/tx/3BHH1K8LDTyvw9XinieAbQQUSchCCxT2WDUC332tdjRehaHbnf6mwWnH2pZaJKMYP9imrFGszM23LkZrbNfw8G7X?cluster=devnet) at **535557172**, 16:06:06 UTC. One atomic transaction created the Casual game and made a scoped high-priority request on the base queue. The payer debit was 27,958,375 devnet lamports: 26,697,600 for the game, 455,775 for the tracker, 800,000 for VRF and 5,000 for the transaction.
+2. [MagicBlock delivery](https://explorer.solana.com/tx/5KzhdiyuAq1x3pua47WgD91Hi4TQJBJ1kd5ehJGEqrg71Vm8BVDskHUxDrhSDSgdVr5mtNU8VQpe4C5eygoaXjHz?cluster=devnet) at **535557175**, 16:06:07 UTC. Under MagicBlock's `ProvideRandomness`, find PIR8's `CallbackWeatherRandomness` then `Weather settled: Calm for 4 turns`. The callback accounts are the scoped identity `3dfqyy2Cv7fxcCMdn6ryX4YsrfaMxPCHXKexJWhRr4GE`, the [weather tracker](https://explorer.solana.com/address/9ae28b3LKMMA7wcHaemcvVMCFRanqfahLoEkfAxbPi5C?cluster=devnet) and the [same game](https://explorer.solana.com/address/9k9dG7vWzCaUDd1857k8jgv8pymVX5sAepKYRF2Gwpef?cluster=devnet). The forwarded argument was 91 in both transactions. The oracle provided the 32 random bytes, not the caller.
+3. The finalized tracker showed one request, one settlement and no pending byte. The decoded game was `Waiting`, `Casual`, `Calm`, duration 4. The SDK's 1–100 roll from the callback bytes was 9 (Calm); `2 + randomness[0] % 4` was 4. Failed delivery transactions in the same account history are not additional settlements. One successful high-priority draw does not establish a latency guarantee or explain previous unfulfilled requests.
 
-The important constraint is that MagicBlock must be load-bearing. A superficial “VRF added” note is not a strong integration.
+Reproduce the check without a wallet, or open `/proof` in this build:
 
-## Recommended first milestone: VRF weather and hazard seed
+```sh
+node scripts/inspect-weather-request.mjs 3BHH1K8LDTyvw9XinieAbQQUSchCCxT2WDUC332tdjRehaHbnf6mwWnH2pZaJKMYP9imrFGszM23LkZrbNfw8G7X --require-callback
+```
 
-The smallest meaningful integration is to make weather, hazard, or map-generation randomness provably fair. This is not cosmetic: the current Anchor code derives map-generation entropy from clock/slot/game metadata, which is acceptable for a devnet prototype but not a strong verifiable-randomness design.
+The inspector checks finalized transaction metadata against the SDK's scoped request layout and the deployed callback instruction. It verifies the successful direct VRF-to-PIR8 invocation, matching argument, addresses, settlement log in that invocation and tracker counters. It relies on Solana RPC and the VRF program's own proof verification; it does not independently verify the cryptographic proof. It deliberately declines certification for multi-request games or ambiguous history (including a request outside the last 12 tracker transactions). Use `/proof?request=<signature>` to inspect another PIR8 request. `--require-callback` exits 1 if the request is valid but no delivery is certified, 2 for invalid input or unavailable evidence.
 
-### Player-visible loop
+### Earlier requests and negative controls
 
-1. A match is created, started, or reaches its first weather phase.
-2. The program requests randomness through MagicBlock VRF.
-3. The VRF callback writes a map/weather seed or outcome to the game account.
-4. The frontend derives and displays the map, weather, or hazard result from that committed seed.
-5. The demo links the request and callback transactions in Solana Explorer.
+**Blitz v11 — 2026-12-20 23:12:25 UTC.** [Created game 808343881](https://explorer.solana.com/tx/4kZHQ2bA4BG5GpnRks1kVnTFrxqsN6KZtp9MYsiRP81k1NFGP4NmVSiwDf5C5Te6UZuRaMhR86RMiWYB4tHKDfe8?cluster=devnet) and sent [one standard VRF request](https://explorer.solana.com/tx/4DhDdWmPAkoVtqCvTxenCcQQ5TKbsvpAmTYdUbuTHypmJUCYkLGFxkYoSuVQzvqraygSbG9BjYjL17C2AvHen5V?cluster=devnet). Finalized at slot 535303102 with caller seed 170. The logs show RequestWeatherRandomness and a successful CPI into the MagicBlock VRF program. This proves acceptance only. [Weather tracker](https://explorer.solana.com/address/BwD4UasHGsGyrreX2DxzusUExecuRb2SeNwrRuWs15bE?cluster=devnet).
 
-### Why this is the best first wedge
+**Read-only follow-up, December 21 UTC.** The tracker showed one request, zero settlements and a pending seed. Its finalized Solana devnet history contained only the request. At slot 535322001 neither the game key nor the tracker key occurred in the raw bytes of the [base queue](https://explorer.solana.com/address/Cuj97ggrhhidhbu39TijNVqE74xvKJ69gDervRUXAxGh?cluster=devnet). The application's pending flag does not prove that work is still queued. The [service status feed](https://status.magicblock.app/api/services) reported the devnet VRF oracle operational in Asia, Europe, USA and TEE, with zero reported downtime minutes for December 20 and December 21 to date. This does not establish delivery, a purge, or the reason for non-delivery. No new request or manual settlement was made. For investigation by the operator, provide the request signature, slot, queue and weather tracker above.
 
-- It is small enough to implement without redesigning the whole game.
-- Randomness is already part of the game design.
-- It gives judges a simple, verifiable transaction trail.
-- It does not require changing prize settlement or the full match state machine.
+On 2026-11-27 two separate PIR8 games produced the records below:
 
-### Implementation notes
+- **VRF request** — game `787339170`, signature
+  [`cPMBJE8HjomNY2pmbGYAQdmdKfBDoAy1igQ2XNsqZdxs8QK1sgRfdj1DPFn5Nxk9yCEdQ3M2atwQcX2Ah2t54Md`](https://explorer.solana.com/tx/cPMBJE8HjomNY2pmbGYAQdmdKfBDoAy1igQ2XNsqZdxs8QK1sgRfdj1DPFn5Nxk9yCEdQ3M2atwQcX2Ah2t54Md?cluster=devnet),
+  confirmed 13:49 UTC at slot 526887971. Its weather account
+  [`9dzJu2ovAjaEjHft1SpqKjgrMatTXB9xTQXD98fRWUa2`](https://explorer.solana.com/address/9dzJu2ovAjaEjHft1SpqKjgrMatTXB9xTQXD98fRWUa2?cluster=devnet)
+  still showed 1 request and 0 settlements on Dec 20 — no settlement was
+  recorded.
+- **Debug settle** — a *different* game settled to fog via signature
+  [`5L1T7mZLDpqrRFRMb4c6ZpELbvzZZfxRAhviGwjoPm8XrfaozLMy5WUnj54UZnVeqH4SXVNSR49dKdGHj1xzCgJ4`](https://explorer.solana.com/tx/5L1T7mZLDpqrRFRMb4c6ZpELbvzZZfxRAhviGwjoPm8XrfaozLMy5WUnj54UZnVeqH4SXVNSR49dKdGHj1xzCgJ4?cluster=devnet).
+  This is a manual `DebugSettleWeather` instruction — dev tooling, **not**
+  an oracle callback and not proof of fulfillment.
 
-- Add a request instruction such as `request_weather_randomness` and a callback instruction such as `callback_weather_randomness`.
-- Store enough information on the game account to make the result auditable: randomness seed or derived outcome, request status, and the match/turn it applies to.
-- Use the oracle queue constant appropriate to the execution environment instead of hardcoding queue addresses.
-- Follow the current MagicBlock VRF quickstart and examples rather than older blog posts.
-- Verify compatibility before committing to implementation: PIR8 currently uses Anchor `0.32.1`, while the current MagicBlock quickstart documents newer toolchain versions and warns that Ephemeral Rollups SDK `0.18.x` and `0.20.x` target different validator lines. Proven 2026-11-27: Anchor 0.32.1 + `ephemeral-rollups-sdk@0.18.0` with features `anchor-compat,vrf` compiles, builds to BPF, and produces accepted devnet VRF requests — no Anchor upgrade needed for code. Build quirk: Anchor 0.32.1's bundled cargo 1.84 cannot parse edition2024 deps in current lockfiles; pre-place platform-tools v1.58 and build with `anchor build --no-idl -- --tools-version v1.58`, then `anchor idl build` separately.
+Inspect the request (not the debug transaction) read-only — no signer needed:
+
+```bash
+node scripts/inspect-weather-request.mjs 4DhDdWmPAkoVtqCvTxenCcQQ5TKbsvpAmTYdUbuTHypmJUCYkLGFxkYoSuVQzvqraygSbG9BjYjL17C2AvHen5V
+```
+
+For a fresh high-priority probe, first simulate with a public payer, unused game ID and nonzero seed. The preview does not load a wallet or submit anything:
+
+```bash
+node scripts/prove-weather-vrf.mjs --preview <public-payer> <new-game-id> <seed>
+```
+
+Only after separate approval, replacing `--preview` with `--send-once` signs and submits the quoted transaction. It checks the cluster, program, signer and simulated debits first. The legacy no-argument invocation also **spends devnet SOL** using separate create and standard request transactions. Do not resubmit on a timeout; inspect the original signature first.
+
+### Upgrade notes (new attempt binding)
+
+- Callbacks are bound to a per-game attempt id (1–255, `request_count + 1`),
+  so a settled request can never be resurrected: **max 255 attempts per
+  game**. Pre-upgrade games carry random caller seeds as their request
+  history and are **not safe to mix** with the attempt scheme — new games
+  only.
+- Requests have no automatic cancellation path; a pending request stays
+  pending until settlement or replacement; callbacks for completed games
+  are ignored.
+- `debug_settle_weather` is denied by default and compiles in only with the
+  `dev-weather-debug` Cargo feature.
+- The frontend reads the new economy only when
+  `NEXT_PUBLIC_CHAIN_WEATHER_ECONOMY=true` — set it **after** the canonical
+  program upgrade ships and the app is rebuilt.
+
+## Weather in regular play (implemented locally)
+
+Follow the [main-game plan](../plans/living-treasure-sea.md). The barometer shows the active forecast; the ledger shows the queued one. The round receipt explains what a port earned, what an interception denied and which forecast priced the round. Practice labels scripted or simulated conditions. Only competitive state with an authenticated source can claim an oracle outcome.
+
+Request -> pending -> authenticated callback -> queued forecast -> next eligible round -> expiry. In local `Voyage` games the matching callback logs `Weather queued` and parks the forecast in the mode's `queued` slot — it reprices **the next round**, never the live one; a legacy game (or a Voyage game still `waiting`) logs `Weather settled` and applies immediately. New requests are refused while a forecast is queued, and `debug_settle_weather` is denied for Voyage entirely. Legacy accounts keep manual `collect_resources` at the flat 5; Voyage creation emits `{ voyage: { intercepts: [0;4], queued: null } }` only for new Casual games behind `NEXT_PUBLIC_CHAIN_WEATHER_ECONOMY`, and the client reads rules from the **account's mode** (`rulesVersion: 2`), not the flag. `reset_game` refuses Voyage accounts so stale oracle attempts can't be replayed into a fresh match.
+
+Toolchain note: the [compatibility spike](../plans/blitz-vrf-spike-plan.md) used Anchor 0.32.1 and `ephemeral-rollups-sdk@0.18.0` with `anchor-compat,vrf`. It compiled to BPF and produced accepted devnet VRF requests on 2026-11-27.
 
 ### VRF request lifecycle (researched 2026-11-27)
 
 Sources: MagicBlock status API (`vrf_oracle` Operational on all devnet regions, no outage reported Nov 2026), `solana-vrf` repo, fellow Blitz builder BlitzMine, production precedent (Jungle Fun: 1,028 VRF pulls on launch day on the same base queue).
 
 - **Request acceptance ≠ fulfillment.** The oracle picks up requests on its own schedule; acceptance only means the fee was paid and the request entered the queue.
-- **Requests expire.** A base-layer request becomes purgeable ~121–124s after creation (TTL 120s, timestamps stored in 4s units). Purged requests are **not refunded**, but can still be fulfilled until the purge runs.
-- **Observed devnet behavior (spike `88YCejHK...`, queue `Cuj97...`):** 6 requests (regular + high-priority + fresh wallet) accepted with correct fees but never called back over ~40 min, while another program's callback fulfilled in ~1s in the same window and the queue drained to 0 with expiries. Conclusion: oracle serving selectively under Blitz-week load; client must assume starvation is possible.
-- **Required client design:**
-  - state machine `idle → requested(request identity/nonce) → fulfilled`, plus explicit timeout (`requested_at` + ~60s) and retry/cancel path;
+- **Purge eligibility is not cancellation.** A base-layer request becomes purgeable ~121–124s after creation. It can still be fulfilled until the purge runs. A purge does not refund the fee.
+- **Observed devnet behavior (spike `88YCejHK...`, queue `Cuj97...`):** 6 requests (regular + high-priority + fresh wallet) accepted with correct fees but never called back over ~40 min, while another program's callback fulfilled in ~1s in the same window. Do not infer a purge or its cause from an empty queue. The client must assume starvation is possible.
+- **Request recovery:**
+  - show a delay after 60 seconds; the local retry control does not prove expiry or cancel the original request;
   - fresh `caller_seed` per attempt; record the current request as the only fulfillable one;
   - callback binds effects to the expected request identity (match stored seed/nonce), rejects superseded requests, and is idempotent (duplicate callbacks must not settle twice);
   - UI exposes `randomness pending` as a first-class state, never a final result.
-- **Fast path is inside ER.** Sub-10ms, fee-exempt fulfillment applies to the *delegated* queue (`DEFAULT_EPHEMERAL_QUEUE`) when requesting from inside an Ephemeral Rollup. Base-layer callbacks take seconds when healthy. BlitzMine's proven pattern: delegate the whole game session, request VRF from inside the ER, backend retries/cancels timed-out rounds, commits back to Solana.
-- **Local validation decouples code from devnet ops:** proven 2026-11-27 in `spikes/vrf-compat-check`: (1) devnet request accepted by the real VRF program with correct fees; (2) MagicSVM `warp_to_slot` delivers exactly one callback through the `#[vrf_callback]` identity gate (`cargo +stable test --test vrf_retry` passes); (3) the identical callback body simulates at **849 CU on devnet** (`cu-probe.mjs` + `debug_settle_demo` probe instruction), comfortably inside any fulfillment budget. The 197k CU burn seen under MagicSVM is a simulator metering artifact, not program cost. The only unproven link is the shared devnet oracle choosing to fulfill a given request — an ops question, not a code question.
+- Use DEFAULT_QUEUE on Solana. Test DEFAULT_EPHEMERAL_QUEUE only with compatible writable accounts on the same ER; switching a queue address is not a migration or a guaranteed fix.
+- **Compute budget:** the isolated spike's debug probe simulated at 849 CU. That is not a budget for the canonical game. The December 21 delivery logged **295,622 CU** for PIR8 and **330,751 CU** for the VRF instruction including that CPI, with a 400,000 CU transaction limit. Re-measure an active Voyage before rollout. The successful priority request does not establish why standard requests were not delivered.
+- **Isolated spike:** MagicSVM demonstrated a local callback for the spike, not a live oracle result for PIR8. The reason the devnet request did not settle remains unknown.
 
-## Deeper milestone: Ephemeral Rollup match sessions
+## Competitive architecture (proposed, not deployed)
 
-The stronger technical integration is to delegate active match state to an Ephemeral Rollup session.
+Start with base-layer VRF. Test the delegated path separately. Require a successful request, scoped callback for the matching attempt and a receipt showing the expected economic effect. Local tests do not demonstrate hosted fulfillment.
 
-### Proposed boundary
+| Responsibility | Proposed boundary |
+| --- | --- |
+| Match identity, rules, final results | Solana base layer. Confirm the final state there after commit and undelegation. |
+| Active board, fleets, weather and income | Co-locate writable state on a compatible rollup if delegated. Measure size and commit cost before changing account layout. |
+| Captain orders | Separate permissioned accounts on a Private Ephemeral Rollup. Fund, delegate and restrict access before writing secrets. Disclose only permitted results; scrub private bytes before public commit and close permissions before cleanup. |
+| Match signing | Enforce the captain, match, action allowlist and expiry in the program. No asset transfers. Signing convenience is not confidentiality. |
+| Round deadlines | Evaluate Hydra cranks with an authenticated trigger and an idempotent hold-on-timeout rule. Verify the transition, not just the schedule. |
+| Spectators and replays | Publish redacted round receipts, not raw private state. Distinguish rollup confirmation from durable settlement. |
 
-Delegate only active gameplay state:
+Validate base and delegated paths separately, including wrong queues, denied reads, callback errors, missed deadlines, reconnects and final state recovery. Do not claim private execution or live settlement without evidence.
 
-- ship positions and health;
-- turn state;
-- scan/fog/visibility state;
-- weather state;
-- in-match resource state.
+## Evidence in play
 
-Keep base-layer Solana responsible for durable value and identity:
+Start from `/` and follow the [match walkthrough](../plans/demo-script-vrf-weather.md). Keep `/proof` as a secondary inspector. A recorded practice run, a confirmed VRF request and a verified callback prove different things. Keep the dated Explorer links above independent of any scripted practice footage.
 
-- entry-fee escrow and prize settlement;
-- winner determination and claim records;
-- captain/reputation records;
-- final committed match result.
-
-### Player-visible loop
-
-1. Players enter a devnet match normally.
-2. When the match starts, the active game account is delegated to an ER session.
-3. Moves, attacks, scans, and claims execute as gasless/low-friction session actions.
-4. The UI shows a clear “real-time session active” state.
-5. At match end, the final state is committed and undelegated back to Solana.
-6. Prize settlement remains on base-layer Solana.
-
-### Why this is harder
-
-PIR8 is turn-based, so the pitch should not be “we need 10ms block times.” The honest pitch is:
-
-- gasless in-match actions;
-- fast session updates;
-- fewer wallet interruptions;
-- better spectator responsiveness;
-- a clean commit boundary for verifiable settlement.
-
-This integration touches the program account model, instruction routing, frontend transaction flow, session lifecycle, and error recovery. It should not be attempted as a same-day bolt-on unless the existing program already compiles cleanly with the MagicBlock SDK.
-
-## Time-boxed hackathon scope
-
-For a short hackathon window, do not attempt the full Ephemeral Rollup migration first. Use this order:
-
-1. restore/build the existing Anchor program and prove the current devnet flow still works;
-2. implement the VRF weather milestone only;
-3. surface the resulting transaction proof in the match UI;
-4. record one complete devnet match loop;
-5. mention ER match sessions as future work only if the VRF integration is real.
-
-A practical hard gate is useful: if the MagicBlock SDK does not compile against the existing program quickly, stop rather than weakening the project with a cosmetic or fake integration.
-
-Likely implementation touchpoints:
-
-- `programs/pir8-game` for request/callback instructions and game-account fields;
-- `public/idl/pir8_game.json` and generated types after rebuild;
-- `src/lib/client/transactionBuilder.ts` for the request transaction;
-- weather/hazard UI components for proof display;
-- tests or scripts that produce explorer-verifiable devnet transactions.
-
-## Demo evidence checklist
-
-A credible hackathon or ecosystem demo should include:
-
-- canonical program ID: `2TZwkCc8ffz7NGWYF3koXyRm75DHq9VL9kvHxXZu8kLy`;
-- public repository with the integration visible in the program diff;
-- Solana Explorer links for the VRF request transactions (`2zeXTHpa…`, `4K8Q2SX…`, `ckyZGnt…`) — callback fulfillment pending the shared devnet oracle;
-- the dev-settle proof (game 8840044 → fog/2 turns/fulfilled=1) with the dev-only caveat stated on the record;
-- a short video showing one complete match loop (see `plans/demo-script-vrf-weather.md`);
-- an honest architecture note separating implemented features from design;
-- devnet/test-token framing only.
-
-## Product positioning
-
-Use positioning along these lines, then rewrite it in the team’s own words for any submission:
-
-> PIR8 is a skill-based pirate tournament game where players compete in transparent stake-backed matches. MagicBlock VRF drives the weather loop (request path live on devnet; oracle fulfillment pending), and Ephemeral Rollups can later make in-match actions fast and gasless. Final settlement remains anchored to Solana.
-
-Present VRF weather as implemented-with-oracle-pending, ER match sessions as designed-only.
 
 ## Risk notes
 
@@ -154,3 +126,7 @@ Present VRF weather as implemented-with-oracle-pending, ER match sessions as des
 - [MagicBlock VRF quickstart](https://docs.magicblock.gg/pages/verifiable-randomness-functions-vrfs/how-to-guide/quickstart)
 - [MagicBlock examples](https://github.com/magicblock-labs/magicblock-engine-examples)
 - [MagicBlock AI dev skill](https://github.com/magicblock-labs/magicblock-dev-skill)
+- [MagicBlock private match template (rock-paper-scissors)](https://docs.magicblock.gg/pages/templates/rock-paper-scissors)
+- [MagicBlock VRF best practices](https://docs.magicblock.gg/pages/verifiable-randomness-functions-vrfs/how-to-guide/best-practices)
+- [MagicBlock Hydra cranks](https://docs.magicblock.gg/pages/tools/crank/introduction)
+- [MagicBlock session keys](https://docs.magicblock.gg/pages/tools/session-keys/introduction)

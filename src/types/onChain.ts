@@ -14,7 +14,20 @@ import { PublicKey } from "@solana/web3.js";
 // ============================================================================
 
 export type OnChainGameStatus = "waiting" | "active" | "completed";
-export type OnChainGameMode = "casual" | "competitive" | "agentArena";
+export type OnChainGameMode =
+  | "casual"
+  | "competitive"
+  | "agentArena"
+  // rulesVersion-2 route-economy matches (pirate_game::state::GameMode::Voyage)
+  | {
+      voyage: {
+        intercepts: number[] | Uint8Array;
+        queued: {
+          weatherType: OnChainWeatherType | Record<string, unknown> | null;
+          duration: number;
+        } | null;
+      };
+    };
 export type OnChainShipType = "sloop" | "frigate" | "galleon" | "flagship";
 export type OnChainTerritoryCellType =
   | "water"

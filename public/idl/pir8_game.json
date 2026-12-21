@@ -676,6 +676,71 @@
       "args": []
     },
     {
+      "name": "intercept_route",
+      "docs": [
+        "Voyage mode: publicly order a frigate to intercept a route cell."
+      ],
+      "discriminator": [
+        143,
+        94,
+        15,
+        40,
+        80,
+        90,
+        76,
+        250
+      ],
+      "accounts": [
+        {
+          "name": "game",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  105,
+                  114,
+                  97,
+                  116,
+                  101,
+                  95,
+                  103,
+                  97,
+                  109,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "game.game_id",
+                "account": "PirateGame"
+              }
+            ]
+          }
+        },
+        {
+          "name": "player",
+          "signer": true
+        }
+      ],
+      "args": [
+        {
+          "name": "ship_id",
+          "type": "string"
+        },
+        {
+          "name": "x",
+          "type": "u8"
+        },
+        {
+          "name": "y",
+          "type": "u8"
+        }
+      ]
+    },
+    {
       "name": "join_game",
       "discriminator": [
         107,
@@ -1645,6 +1710,21 @@
       "code": 6021,
       "name": "NoWeatherRequestPending",
       "msg": "No live weather request to settle"
+    },
+    {
+      "code": 6022,
+      "name": "WeatherStillActive",
+      "msg": "Active weather has not expired yet"
+    },
+    {
+      "code": 6023,
+      "name": "AutomaticIncome",
+      "msg": "Voyage income settles automatically at the round wrap"
+    },
+    {
+      "code": 6024,
+      "name": "InvalidIntercept",
+      "msg": "Invalid intercept order"
     }
   ],
   "types": [
@@ -1763,6 +1843,30 @@
           },
           {
             "name": "AgentArena"
+          },
+          {
+            "name": "Voyage",
+            "fields": [
+              {
+                "name": "intercepts",
+                "type": {
+                  "array": [
+                    "u8",
+                    4
+                  ]
+                }
+              },
+              {
+                "name": "queued",
+                "type": {
+                  "option": {
+                    "defined": {
+                      "name": "Forecast"
+                    }
+                  }
+                }
+              }
+            ]
           }
         ]
       }
@@ -2400,6 +2504,29 @@
           {
             "name": "amount",
             "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Forecast",
+      "docs": [
+        "A forecast waiting for the next round wrap before it prices routes."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "weather_type",
+            "type": {
+              "defined": {
+                "name": "WeatherType"
+              }
+            }
+          },
+          {
+            "name": "duration",
+            "type": "u8"
           }
         ]
       }

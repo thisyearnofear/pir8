@@ -4,7 +4,7 @@
 
 **✅ LIVE ON DEVNET**: `2TZwkCc8ffz7NGWYF3koXyRm75DHq9VL9kvHxXZu8kLy`
 
-A multiplayer pirate naval combat game built on Solana with privacy-oriented session key architecture. Command your fleet, dominate territories, and compete in transparent, stake-backed matches on devnet.
+Command a fleet on a 10x10 sea. Start a skirmish without a wallet, scout rivals and fight for productive territory. [The Living Treasure Sea](./docs/VISION.md) is our plan for weather, trade and hidden orders in that same game.
 
 [![Solana](https://img.shields.io/badge/Solana-Devnet-9945FF)](https://solana.com)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org)
@@ -22,7 +22,7 @@ PIR8 is a **skill-based strategic naval warfare game** where players command pir
 - **Territorial Control**: Claim ports, islands, and treasure sites for passive resource generation
 - **Resource Economics**: Gold, crew, supplies, and cannons drive strategic decision-making
 - **Combat Tactics**: Attack range, damage calculations, and defensive positioning matter
-- **Weather Systems**: Dynamic weather affects movement speed, visibility, and combat effectiveness
+- **Weather Systems**: Weather reprices port gold each round — calm and trade winds enrich harbors, storms starve them
 
 ### Tournament Model
 
@@ -34,12 +34,12 @@ The target competitive model is **multi-stage tournaments** with transparent sta
 
 ### Entertainment Finance / MagicBlock Fit
 
-PIR8 is a natural fit for **Entertainment Finance**: skill-based competition, stake-backed tournaments, resource ownership, and shareable spectator moments. MagicBlock is a possible execution layer for two specific mechanics:
+The planned trade-off is a port that pays every round versus a wreck that pays once. Weather changes which is worth more; an enemy frigate can intercept either route. These rules belong in regular play, with Blackwater as a shared starting position. [Implementation plan](./plans/living-treasure-sea.md). MagicBlock is a possible execution layer for two specific mechanics:
 
 - **Verifiable randomness** for weather, hazards, and combat variance
 - **Ephemeral Rollup match sessions** for low-friction, gasless in-match actions
 
-**Status:** this is a documented integration path, not an implemented MagicBlock integration. See [docs/MAGICBLOCK_INTEGRATION.md](./docs/MAGICBLOCK_INTEGRATION.md).
+**Live devnet evidence:** [PIR8 requested weather](https://explorer.solana.com/tx/3BHH1K8LDTyvw9XinieAbQQUSchCCxT2WDUC332tdjRehaHbnf6mwWnH2pZaJKMYP9imrFGszM23LkZrbNfw8G7X?cluster=devnet) for game `808343882`. [MagicBlock called PIR8 back](https://explorer.solana.com/tx/5KzhdiyuAq1x3pua47WgD91Hi4TQJBJ1kd5ehJGEqrg71Vm8BVDskHUxDrhSDSgdVr5mtNU8VQpe4C5eygoaXjHz?cluster=devnet) three slots later: **Calm for 4 turns**. Inspect both in `/proof` without a wallet. This was a waiting Casual game, not a paid Voyage round. Blackwater is scripted practice; the Voyage economy and debug-settle gate are not deployed. Ephemeral Rollup sessions remain a design. [Verification instructions](./docs/MAGICBLOCK_INTEGRATION.md).
 
 ---
 
@@ -57,7 +57,7 @@ cp .env.local.example .env.local
 pnpm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) and connect your Solana wallet!
+Open [the game](http://localhost:3000/) and choose **Set Sail** for the Battle of Blackwater, **Daily Storm**, **Watch a Battle** or use the harbor menu for ordinary practice and wallet modes. Practice needs no wallet. Connect a devnet wallet only for on-chain play. [Inspect program evidence](http://localhost:3000/proof) independently of the match.
 
 **Full setup guide**: [docs/GETTING_STARTED.md](./docs/GETTING_STARTED.md)
 
@@ -85,13 +85,14 @@ Open [http://localhost:3000](http://localhost:3000) and connect your Solana wall
 - ✅ **Competitive Snapshot** - Live leaderboard data from `computeCaptainProfiles()`
 - ✅ **Real-Time Updates** - Helius WebSocket monitoring integration
 - ✅ **Multi-Wallet Support** - Phantom, Solflare, Backpack via Wallet Adapter
-- ✅ **MagicBlock VRF Weather (devnet live)** - `request_weather_randomness` / `callback_weather_randomness` + per-game `WeatherState` PDA in the game program (`2TZwkCc8ffz7NGWYF3koXyRm75DHq9VL9kvHxXZu8kLy`); request path + client loop proven on devnet, oracle fulfillment pending — see [docs/MAGICBLOCK_INTEGRATION.md](./docs/MAGICBLOCK_INTEGRATION.md)
+- ✅ **MagicBlock VRF Weather (devnet live)** - `request_weather_randomness` / `callback_weather_randomness` + per-game `WeatherState` PDA in the game program (`2TZwkCc8ffz7NGWYF3koXyRm75DHq9VL9kvHxXZu8kLy`); [one finalized request and authenticated callback](./docs/MAGICBLOCK_INTEGRATION.md).
 
-### UI & Accessibility ✅
-- ✅ **Accessible Map** - Every cell has `aria-label`, keyboard navigation, and tactical descriptions
+### Presentation & Accessibility ✅
+- ✅ **Accessible Map** - Every cell has `aria-label`, keyboard navigation, and tactical descriptions; the DOM grid remains the authoritative interaction layer
+- ✅ **Living Harbor & Strategic Chart** - Procedural Three.js harbor and angled gameplay views, shared ship models, ambient swell, wakes and a skippable broadside closeup; tactical overhead and reduced-motion modes remain available
+- ✅ **Storm-Front Choreography** - A confirmed storm sweeps across the open sea as route income changes from 8g to 2g per port in the scripted Blackwater practice encounter
+- ✅ **Receipt-Driven Settlement Effects** - Port capture, salvage and interceptions animate from confirmed round results rather than predicted outcomes
 - ✅ **Replay Infrastructure** - Battle moment capture and `/api/moments` endpoints
-- ✅ **Focused Controllers** - `useIncomingChallenge`, `usePracticeModeController`, `useMatchFlowController` extracted from GameShell
-- ✅ **Diegetic Chart Table (opt-out)** - The board renders as a captain's chart: one three.js canvas (orthographic, picture-only), fog driven by real intel state, lantern burning down with the turn timer, staged unroll intro, `T` for the flat fairness view — the DOM grid stays the interface, so accessibility never regresses
 
 ---
 
@@ -109,9 +110,9 @@ Open [http://localhost:3000](http://localhost:3000) and connect your Solana wall
 5. **End Turn**: Pass to next player
 
 **Strategic Elements**:
-- ⚓ **Ports**: Generate 5 gold + 2 crew per turn
-- 🏝️ **Islands**: Produce 3 supplies per turn
-- 💰 **Treasure Sites**: Generate 10 gold per turn
+- ⚓ **Ports**: weather-priced gold plus 2 crew, paid automatically each round (new matches); legacy chain accounts keep manual `collect_resources` at a flat 5, and older practice saves resume on their original rules
+- 🏝️ **Islands**: 3 supplies per payout
+- 💰 **Treasure Sites**: one-time 10 gold salvage in new matches — consumed when resolved, even if intercepted; legacy games keep 10 gold per collection
 - 🌊 **Water**: Safe passage for ship movement
 - ⛈️ **Storms**: Damage ships, reduce movement
 - 🪨 **Reefs**: Hidden hazards that damage ships
@@ -130,11 +131,23 @@ Open [http://localhost:3000](http://localhost:3000) and connect your Solana wall
 - Balance speed, firepower, and resource capacity
 - Deploy fleets strategically across the 10x10 battlefield
 
-**Weather Effects**:
-- ☀️ **Calm Seas**: +20% resource generation
-- 💨 **Trade Winds**: +50% ship movement speed
-- ⛈️ **Storms**: -50% movement, +30% combat damage
-- 🌫️ **Fog**: Limited visibility, -30% movement
+**Weather Effects** — port gold per port while active:
+
+| Weather | Gold per port |
+| --- | --- |
+| None / expired | 5 |
+| Calm | 6 |
+| Trade winds | 8 |
+| Storm | 2 |
+| Fog | 4 |
+
+Crew yield is unchanged (2 per port). In new matches — practice, the
+Blackwater scenario, and the local `Voyage` game mode — income lands
+automatically once per full round, enemy frigates can post a public
+`intercept_route` order that denies a route's gold, and each captain gets a
+per-round receipt. Legacy accounts keep explicit `collect_resources` at the
+flat rate. Weather does not grant tradable assets and makes no movement
+claims.
 
 **Victory Conditions**:
 - **Fleet Dominance**: Control 65% of total naval power
@@ -204,7 +217,7 @@ Current development and demonstrations should use Solana devnet/test value only.
 | [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | System architecture and technical details |
 | [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md) | Development workflow and contributing |
 | [docs/VISION.md](./docs/VISION.md) | Project vision and roadmap |
-| [docs/MAGICBLOCK_INTEGRATION.md](./docs/MAGICBLOCK_INTEGRATION.md) | VRF weather live on devnet (request path + client loop; oracle pending); ER match sessions designed-only |
+| [docs/MAGICBLOCK_INTEGRATION.md](./docs/MAGICBLOCK_INTEGRATION.md) | Finalized devnet weather request and callback; ER match sessions designed-only |
 | [docs/BYTE_MANIFEST.md](./docs/BYTE_MANIFEST.md) | Byte track upload doc: practice-skirmish API spec for machine play |
 | [docs/DEV3PACK_HACKATHON.md](./docs/DEV3PACK_HACKATHON.md) | Time-boxed Dev3pack submission assessment, live URL, track fit, and readiness gate |
 | [plans/practice-mode-privacy-design.md](./plans/practice-mode-privacy-design.md) | Practice-mode privacy education design |
@@ -240,7 +253,7 @@ pnpm run lint
 # Integration tests
 pnpm test
 
-# Cabin design contract (44 protected surfaces, also runs on staged components)
+# Cabin design contract (45 protected surfaces, also runs on staged components)
 pnpm check-contract
 ```
 
@@ -252,50 +265,44 @@ pnpm check-contract
 
 ## ⏱️ Try it in 30 seconds (no wallet)
 
-1. Open https://pir8app.netlify.app/ → step through or **SKIP LOGBOOK** (3 slides).
-2. First visit? **WATCH AN AMBUSH** starts a pirate-vs-captain AI duel
-   instantly — the demo is the tutorial. Hit **TAKE THE HELM** whenever
-   you're ready to play.
-3. In your first skirmish the coach names the three win paths (Territory,
-   Supremacy, Riches), then a hint points at the bars while you play your
-   first turn. No wallet, no signature, nothing to install.
+1. Open https://pir8app.netlify.app/ and choose **Set Sail** — no wallet, no signature.
+2. Fire the opening broadside, watch the storm cross the chart, preview the
+   port and wreck, then decide where to sail. The Battle of Blackwater and
+   Daily Storm are scripted practice.
+3. Choose **Watch a Battle** for a machine opponent, or use the harbor menu
+   for ordinary skirmishes, wallets and competitive modes.
 4. Machine players: `POST /api/byte/start` → play via `/api/byte/action` →
    spectate at `/watch/[runId]` (see `docs/BYTE_MANIFEST.md`). Byte runs are
-   persisted durably (Netlify Blobs), so they survive serverless restarts, and
-   completed runs stay readable for the retention window. Retry-safe with
-   `idempotencyKey` / `expectedMoves`; prove the chain with `pnpm smoke:byte`.
-5. On-chain proof: `/proof` shows the canonical devnet program ID, what is
-   on-chain vs practice in plain language, and live links to recent program
-   transactions when any exist.
+   persisted durably (Netlify Blobs). Retry-safe with `idempotencyKey` /
+   `expectedMoves`; prove the chain with `pnpm smoke:byte`.
+5. On-chain proof: `/proof` inspects the finalized MagicBlock weather request
+   and authenticated callback live, without a wallet, and separates them from
+   scripted practice.
 
 ## 🎯 Current Status
 
-### Late November 2026: cabin system, quality, Byte API
+### December 2026: living miniature sea and verified weather
 
-- **Cabin design system:** all player-visible surfaces converted to the
-  DESIGN.md instrument palette (no neon brand, no emoji iconography, Lucide
-  via `src/components/ui/Icon.tsx`). `pnpm check-contract` enforces
-  **45 protected surfaces**; `neon-*` survives only as deprecated Tailwind
-  aliases into cabin channels.
-- **Test suite green:** 208 passed / 7 skipped / 0 failed (`tsc`, `eslint`
-  clean). The on-chain Anchor suite skips gracefully without a validator.
-- **Byte track:** machine-playable practice-skirmish API (`POST`
-  `/api/byte/start`, `GET /api/byte/state`, `POST /api/byte/action`) plus
-  read-only spectator `/watch/[runId]`; upload doc `docs/BYTE_MANIFEST.md`.
-  Runs persist durably in Netlify Blobs (`src/lib/server/byteStore.ts`), with
-  fail-closed storage errors, retry-safe actions, start rate limiting, and
-  retention cleanup. Production proof passed 2026-11-29:
-  `pnpm smoke:byte` completed 7/7 against `https://pir8app.netlify.app`, and
-  the completed smoke run reported `storageBackend: "blobs"`. Store-backend
-  behavior, local coverage, baseline failure evidence, and the production
-  acceptance transcript: `docs/BYTE_SMOKE.md`.
-  See `docs/DEV3PACK_HACKATHON.md` for the submission gate.
-- **Measured performance:** live practice game holds p50/p95 ≈ 16.7ms frame
-  times (headless software-rasterized Chrome, 8s sample); the 3D chart
-  degrades to the flat chart instead of crashing when WebGL is unavailable.
-- Removed dead code: legacy `PirateIcons.tsx`, unreferenced
-  `TEAM_COLORS`/`TERRITORY_EMOJIS`/`SHIP_EMOJIS` maps, duplicate End Turn
-  lever, `TurnBanner`/`QuickActionsBar`.
+- **Game experience:** the website-style landing page is now a procedural
+  living harbor. Blackwater, Daily Storm and ordinary practice use the same
+  chart-table interaction layer; strategic and cinematic camera modes are
+  available without removing the accessible overhead chart.
+- **Weather choreography:** a confirmed storm moves across the archipelago,
+  changes the sea, heeled hulls and route economics, while receipt-driven
+  settlement effects distinguish capture, salvage and interception.
+- **Verified MagicBlock evidence:** one finalized high-priority devnet request
+  produced a matching authenticated callback on December 21. The `/proof`
+  page performs a request-specific inspection rather than treating tracker
+  counters as proof. Blackwater remains scripted practice; no Voyage payout
+  has yet been priced by the oracle.
+- **Verification:** TypeScript, production builds and the 45-surface design
+  contract passed in private Daytona environments. The full application unit
+  suite passed 268 tests during this work; focused storm/Blackwater checks
+  passed 17/17 and weather-receipt fixtures passed 18/18. Desktop/mobile
+  gameplay recordings and proof-page captures were inspected. Physical-device
+  Safari, audio and thermal behavior remain unverified.
+- **Byte track:** machine-playable practice-skirmish API plus spectator
+  links remains documented in `docs/BYTE_MANIFEST.md` and `docs/BYTE_SMOKE.md`.
 
 ### November 2026 documentation refresh
 
@@ -311,31 +318,7 @@ pnpm check-contract
 - Real-time updates via Helius WebSocket
 - Multi-wallet support (Phantom, Solflare, Backpack)
 
-**Active product directions:**
-1. End-to-end session key smoke test with live users
-2. Ghost Fleet game design (privacy as a mechanic: ambush bonus, reduced scan range)
-3. Lobby split: Public Arena / Shadow Arena
-4. Create UI for "Private Entry via Session Key" flow
-5. Demo: Player joins game with an ephemeral session identity; document the remaining public delegation link honestly
-
-**Near-term execution priorities:**
-1. Prove the challenge → match → replay loop end-to-end
-2. MagicBlock VRF weather is integrated (request path live on devnet, oracle fulfillment pending); Ephemeral Rollup match sessions still to be evaluated
-3. Tournament bracket UI
-4. Privacy-aware onboarding flow
-5. Current demo video and submission-ready explorer evidence
-
-### Phase 2: Skill Depth
-- [ ] Advanced fog of war mechanics
-- [ ] Intel/reconnaissance system
-- [ ] Timing-based bonuses for fast decisions
-- [ ] Combo reward system for multi-turn strategies
-
-### Phase 3: Tournaments
-- [ ] Tournament smart contracts with bracket management
-- [ ] Token distribution (Pump.fun integration)
-- [ ] Reputation/ELO system
-- [ ] Spectator mode
+**Current priority:** [Integrate weather, trade and interception into ordinary matches](./plans/living-treasure-sea.md). Prove that an authenticated forecast activates at the correct round boundary and prices the next Voyage payout exactly once before competitive rollout.
 
 **See [docs/VISION.md](./docs/VISION.md) for the current roadmap**
 

@@ -14,6 +14,7 @@ import {
 } from "@solana/web3.js";
 import { SOLANA_CONFIG } from "@/utils/constants";
 import { getGamePDA, getAgentRegistryPDA, getWeatherPDA } from "../anchor";
+import { CHAIN_WEATHER_ECONOMY } from "../engine/weather";
 
 /** Default MagicBlock VRF oracle queue on devnet */
 export const DEFAULT_VRF_QUEUE = new PublicKey(
@@ -173,9 +174,16 @@ export const buildCreateGameTx = async (
   const program = await getClientProgram(wallet);
   const [gamePDA] = getGamePDA(gameId);
 
+  // New Casual games opt into the v2 route economy on chain only when the
+  // feature flag is on; the program canonicalizes these fields anyway.
+  const modeArg =
+    mode === "Casual" && CHAIN_WEATHER_ECONOMY
+      ? ({ voyage: { intercepts: [0, 0, 0, 0], queued: null } } as never)
+      : ({ [mode.toLowerCase()]: {} } as never);
+
   return await resolveProgramMethod(program, "createGame", "create_game")(
     new BN(gameId),
-    { [mode.toLowerCase()]: {} } as never,
+    modeArg,
   )
     .accounts({
       game: gamePDA,
@@ -279,6 +287,29 @@ export const buildClaimTerritoryTx = async (
 
   return await resolveProgramMethod(program, "claimTerritory", "claim_territory")(
     shipId,
+  )
+    .accounts({
+      game: gamePDA,
+      player: wallet.publicKey!,
+    })
+    .transaction();
+};
+
+/** Voyage mode: publicly order a frigate to intercept a route cell (x,y) */
+export const buildInterceptRouteTx = async (
+  wallet: WalletAdapter,
+  gameId: number,
+  shipId: string,
+  x: number,
+  y: number,
+): Promise<Transaction> => {
+  const program = await getClientProgram(wallet);
+  const [gamePDA] = getGamePDA(gameId);
+
+  return await resolveProgramMethod(program, "interceptRoute", "intercept_route")(
+    shipId,
+    x,
+    y,
   )
     .accounts({
       game: gamePDA,
@@ -454,7 +485,14 @@ export const requestWeather = async (
   gameId: number,
   highPriority = false,
 ): Promise<{ signature: string; seed: number }> => {
-  const seed = 1 + Math.floor(Math.random() * 255);
+  // Fresh non-zero caller seed per attempt. Exclude the live pending seed so
+  // a retry can never alias the outstanding request on the legacy deployed
+  // program (the new program binds attempts, but devnet may lag the upgrade).
+  const pending = (await fetchWeatherState(wallet, gameId))?.pendingSeed ?? 0;
+  let seed = 0;
+  do {
+    seed = crypto.getRandomValues(new Uint8Array(1))[0] ?? 0;
+  } while (seed === 0 || seed === pending);
   const tx = await buildRequestWeatherTx(wallet, gameId, seed, highPriority);
   const signature = await executeTransaction(wallet, tx);
   return { signature, seed };
@@ -513,17 +551,19 @@ export const fetchWeatherState = async (
   const [gamePDA] = getGamePDA(gameId);
   const [weatherPDA] = getWeatherPDA(gamePDA);
 
-  try {
-    const account = (program as any).account as Record<string, { fetch: (pk: PublicKey) => Promise<unknown> }> | undefined;
-    const raw = await account?.["weatherState"]?.fetch(weatherPDA) as {
-      pendingSeed: number; requestCount: unknown; fulfilledCount: unknown;
-    } | undefined;
-    if (!raw) return null;
-    const num = (v: unknown) => (typeof v === "number" ? v : Number((v as { toNumber: () => number }).toNumber()));
-    return { pendingSeed: raw.pendingSeed, requestCount: num(raw.requestCount), fulfilledCount: num(raw.fulfilledCount) };
-  } catch {
-    return null;
+  const account = (program as any).account as Record<
+    string,
+    { fetchNullable: (pk: PublicKey) => Promise<unknown> }
+  > | undefined;
+  if (!account?.["weatherState"]) {
+    throw new Error("weatherState account adapter unavailable on this program client");
   }
+  const raw = (await account["weatherState"].fetchNullable(weatherPDA)) as {
+    pendingSeed: number; requestCount: unknown; fulfilledCount: unknown;
+  } | null;
+  if (!raw) return null;
+  const num = (v: unknown) => (typeof v === "number" ? v : Number(v));
+  return { pendingSeed: num(raw.pendingSeed), requestCount: num(raw.requestCount), fulfilledCount: num(raw.fulfilledCount) };
 };
 
 // ============================================================================
@@ -774,6 +814,20 @@ export const claimTerritory = async (
   return await executeTransaction(wallet, tx);
 };
 
+export const interceptRoute = async (
+  wallet: WalletAdapter,
+  gameId: number,
+  shipId: string,
+  coordinate: string,
+): Promise<string> => {
+  if (!/^[0-9],[0-9]$/.test(coordinate)) {
+    throw new Error(`Malformed intercept coordinate: ${coordinate}`);
+  }
+  const [x, y] = coordinate.split(",").map(Number);
+  const tx = await buildInterceptRouteTx(wallet, gameId, shipId, x as number, y as number);
+  return await executeTransaction(wallet, tx);
+};
+
 export const collectResources = async (
   wallet: WalletAdapter,
   gameId: number,
@@ -834,15 +888,16 @@ export const fetchGameState = async (
   const program = await getClientProgram(wallet);
   const [gamePDA] = getGamePDA(gameId);
 
-  try {
-    const account = (program as any).account as Record<string, { fetch: (pk: PublicKey) => Promise<unknown> }> | undefined;
-    if (!account) return null;
-    const raw = await account['pirateGame']?.fetch(gamePDA);
-    if (!raw) return null;
-    return onChainToGameState(raw as OnChainGameState);
-  } catch {
-    return null;
-  }
+  const account = (program as any).account as Record<
+    string,
+    { fetchNullable: (pk: PublicKey) => Promise<unknown> }
+  > | undefined;
+  if (!account?.['pirateGame']) return null;
+  // fetchNullable distinguishes "account not found" (null) from RPC/decode
+  // errors, which propagate to the caller instead of being swallowed.
+  const raw = await account['pirateGame'].fetchNullable(gamePDA);
+  if (!raw) return null;
+  return onChainToGameState(raw as OnChainGameState);
 };
 
 /** Fetch all game lobbies */

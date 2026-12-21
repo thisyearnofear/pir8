@@ -3,6 +3,11 @@ import { PirateGameStore, PracticeSlice } from "./types";
 import { GameAction } from "../types/game";
 import { PirateGameManager } from "../lib/pirateGameEngine";
 import { getVisibleCoordinates } from "../utils/helpers";
+import {
+  startBlackwater as dealBlackwater,
+  blackwaterRivalAction,
+  BLACKWATER_RNG,
+} from "../lib/blackwater";
 
 const PRACTICE_GAME_STORAGE_KEY = "pir8_practice_game_v2";
 // v2 invalidates every pre-hackathon save: old shapes could resume mid-AI-turn
@@ -142,6 +147,9 @@ const loadSavedPracticeGame = () => {
 
 const savePracticeGame = (gameState: any) => {
   if (typeof window === "undefined") return;
+  // Scenario runs are single-serve: never overwrite (or clear) the ordinary
+  // skirmish slot with a Blackwater position.
+  if (gameState?.scenario) return;
   try {
     if (gameState) {
       localStorage.setItem(PRACTICE_GAME_STORAGE_KEY, JSON.stringify(gameState));
@@ -152,6 +160,25 @@ const savePracticeGame = (gameState: any) => {
     console.error("Failed to save practice game:", error);
   }
 };
+
+/** Combat variance is fixed inside a scripted scenario, free otherwise. */
+function actionRng(state: any) {
+  return state?.scenario ? BLACKWATER_RNG : Math.random;
+}
+
+// Scheduled AI ticks must not fire into a newer match: every entry, reset,
+// and exit bumps this token, and queued callbacks compare before running.
+let aiTickToken = 0;
+function bumpAiTickToken() {
+  aiTickToken += 1;
+}
+function scheduleAiTick(get: any, delayMs: number) {
+  const token = aiTickToken;
+  setTimeout(() => {
+    if (token !== aiTickToken) return;
+    get().processAITurn();
+  }, delayMs);
+}
 
 export const createPracticeSlice: StateCreator<
   PirateGameStore,
@@ -166,6 +193,7 @@ export const createPracticeSlice: StateCreator<
   aiReasoningHistory: [],
 
   startPracticeGame: (humanPlayer, difficulty = "pirate") => {
+    bumpAiTickToken();
     try {
       const savedGame = loadSavedPracticeGame();
       if (savedGame) {
@@ -182,7 +210,7 @@ export const createPracticeSlice: StateCreator<
         // tick is only scheduled after a human move, never on resume.
         const helm = savedGame.players?.[savedGame.currentPlayerIndex];
         if (helm?.publicKey?.startsWith("AI_")) {
-          setTimeout(() => get().processAITurn(), 600);
+          scheduleAiTick(get, 600);
         } else {
           // Helm is already yours: restart the decision clock.
           get().startTurn();
@@ -233,8 +261,19 @@ export const createPracticeSlice: StateCreator<
   },
 
   makePracticeMove: (shipId, toX, toY) => {
-    const { gameState } = get();
-    if (!gameState) return false;
+    const { gameState, gameMode, isAIvsAIMode } = get();
+    if (
+      !gameState ||
+      gameMode !== "practice" ||
+      isAIvsAIMode ||
+      gameState.gameStatus !== "active" ||
+      // Never let a human input act on the AI captain's behalf — the seat at
+      // the helm must not be an AI_ key.
+      gameState.players[gameState.currentPlayerIndex]?.publicKey.startsWith(
+        "AI_",
+      )
+    )
+      return false;
 
     const action: GameAction = {
       id: `practice_${Date.now()}`,
@@ -245,7 +284,7 @@ export const createPracticeSlice: StateCreator<
       timestamp: Date.now(),
     };
 
-    const result = PirateGameManager.processTurnAction(gameState, action);
+    const result = PirateGameManager.processTurnAction(gameState, action, actionRng(gameState));
     if (result.success) {
       const advancedState = result.updatedGameState.gameStatus === "completed"
         ? result.updatedGameState
@@ -264,7 +303,7 @@ export const createPracticeSlice: StateCreator<
       // The helm leaves: stop the decision clock until it returns.
       get().stopTurnTimer();
       if (advancedState.gameStatus !== "completed") {
-        setTimeout(() => get().processAITurn(), 1000);
+        scheduleAiTick(get, 1000);
       }
       return true;
     }
@@ -273,8 +312,19 @@ export const createPracticeSlice: StateCreator<
   },
 
   makePracticeAttack: (shipId, targetShipId) => {
-    const { gameState } = get();
-    if (!gameState) return false;
+    const { gameState, gameMode, isAIvsAIMode } = get();
+    if (
+      !gameState ||
+      gameMode !== "practice" ||
+      isAIvsAIMode ||
+      gameState.gameStatus !== "active" ||
+      // Never let a human input act on the AI captain's behalf — the seat at
+      // the helm must not be an AI_ key.
+      gameState.players[gameState.currentPlayerIndex]?.publicKey.startsWith(
+        "AI_",
+      )
+    )
+      return false;
 
     const action: GameAction = {
       id: `practice_${Date.now()}`,
@@ -285,7 +335,7 @@ export const createPracticeSlice: StateCreator<
       timestamp: Date.now(),
     };
 
-    const result = PirateGameManager.processTurnAction(gameState, action);
+    const result = PirateGameManager.processTurnAction(gameState, action, actionRng(gameState));
     if (result.success) {
       const advancedState = result.updatedGameState.gameStatus === "completed"
         ? result.updatedGameState
@@ -305,7 +355,7 @@ export const createPracticeSlice: StateCreator<
         });
         setTimeout(() => set({ showMessage: null }), 3500);
         if (advancedState.gameStatus !== "completed") {
-          setTimeout(() => get().processAITurn(), 1000);
+          scheduleAiTick(get, 1000);
         }
         return true;
       }
@@ -314,7 +364,7 @@ export const createPracticeSlice: StateCreator<
 
       get().stopTurnTimer();
       if (advancedState.gameStatus !== "completed") {
-        setTimeout(() => get().processAITurn(), 1000);
+        scheduleAiTick(get, 1000);
       }
       return true;
     }
@@ -323,8 +373,19 @@ export const createPracticeSlice: StateCreator<
   },
 
   makePracticeClaim: (shipId) => {
-    const { gameState } = get();
-    if (!gameState) return false;
+    const { gameState, gameMode, isAIvsAIMode } = get();
+    if (
+      !gameState ||
+      gameMode !== "practice" ||
+      isAIvsAIMode ||
+      gameState.gameStatus !== "active" ||
+      // Never let a human input act on the AI captain's behalf — the seat at
+      // the helm must not be an AI_ key.
+      gameState.players[gameState.currentPlayerIndex]?.publicKey.startsWith(
+        "AI_",
+      )
+    )
+      return false;
 
     // The engine claims the territory under the ship: the coordinate is not
     // optional. Sending the action without it failed every claim, silently.
@@ -347,7 +408,7 @@ export const createPracticeSlice: StateCreator<
       timestamp: Date.now(),
     };
 
-    const result = PirateGameManager.processTurnAction(gameState, action);
+    const result = PirateGameManager.processTurnAction(gameState, action, actionRng(gameState));
     if (result.success) {
       const advancedState = result.updatedGameState.gameStatus === "completed"
         ? result.updatedGameState
@@ -357,7 +418,7 @@ export const createPracticeSlice: StateCreator<
 
       get().stopTurnTimer();
       if (advancedState.gameStatus !== "completed") {
-        setTimeout(() => get().processAITurn(), 1000);
+        scheduleAiTick(get, 1000);
       }
       return true;
     }
@@ -365,9 +426,102 @@ export const createPracticeSlice: StateCreator<
     return false;
   },
 
+  startBlackwater: (day) => {
+    bumpAiTickToken();
+    try {
+      const scenario = dealBlackwater(day);
+
+      // The scenario chart is fully surveyed — same chart the captains
+      // would share on a challenge link. Fog stays on ordinary skirmishes.
+      const initialScanned = new Set<string>(
+        scenario.gameMap.cells.flat().map((cell) => cell.coordinate),
+      );
+
+      set({
+        gameState: scenario,
+        gameMode: "practice",
+        isAIvsAIMode: false,
+        selectedShipId: null,
+        scannedCoordinates: initialScanned,
+        scanChargesRemaining: 3,
+        // The ledger already carries this line — a toast would cover the
+        // forecast and the R1 controls.
+        showMessage: null,
+      });
+      get().startTurn();
+      return true;
+    } catch (error) {
+      console.error("Failed to start Blackwater:", error);
+      set({ error: "Failed to start Blackwater" });
+      return false;
+    }
+  },
+
+  makePracticeIntercept: (shipId, coordinate) => {
+    const { gameState, gameMode, isAIvsAIMode } = get();
+    if (
+      !gameState ||
+      gameMode !== "practice" ||
+      isAIvsAIMode ||
+      gameState.gameStatus !== "active" ||
+      // Never let a human input act on the AI captain's behalf — the seat at
+      // the helm must not be an AI_ key.
+      gameState.players[gameState.currentPlayerIndex]?.publicKey.startsWith(
+        "AI_",
+      )
+    )
+      return false;
+
+    const action: GameAction = {
+      id: `practice_${Date.now()}`,
+      gameId: gameState.gameId,
+      player: gameState.players[gameState.currentPlayerIndex]?.publicKey || "",
+      type: "intercept_route",
+      data: { shipId, toCoordinate: coordinate },
+      timestamp: Date.now(),
+    };
+
+    const result = PirateGameManager.processTurnAction(
+      gameState,
+      action,
+      actionRng(gameState),
+    );
+    if (result.success) {
+      const advancedState =
+        result.updatedGameState.gameStatus === "completed"
+          ? result.updatedGameState
+          : PirateGameManager.advanceTurn(result.updatedGameState);
+      savePracticeGame(advancedState);
+      set({ gameState: advancedState, selectedShipId: null });
+
+      get().stopTurnTimer();
+      if (advancedState.gameStatus !== "completed") {
+        scheduleAiTick(get, 1000);
+      }
+      return true;
+    }
+    noticeFailure(
+      set,
+      get,
+      result.message || "No route in reach of that frigate.",
+    );
+    return false;
+  },
+
   passPracticeTurn: () => {
-    const { gameState, gameMode } = get();
-    if (!gameState || gameMode !== "practice") return false;
+    const { gameState, gameMode, isAIvsAIMode } = get();
+    if (
+      !gameState ||
+      gameMode !== "practice" ||
+      isAIvsAIMode ||
+      gameState.gameStatus !== "active" ||
+      // Never let a human input act on the AI captain's behalf — the seat at
+      // the helm must not be an AI_ key.
+      gameState.players[gameState.currentPlayerIndex]?.publicKey.startsWith(
+        "AI_",
+      )
+    )
+      return false;
 
     const currentPlayer = gameState.players[gameState.currentPlayerIndex];
     if (!currentPlayer || currentPlayer.publicKey.startsWith("AI_")) return false;
@@ -382,7 +536,7 @@ export const createPracticeSlice: StateCreator<
 
     get().stopTurnTimer();
     if (advancedState.gameStatus !== "completed") {
-      setTimeout(() => get().processAITurn(), 1000);
+      scheduleAiTick(get, 1000);
     }
     return true;
   },
@@ -468,20 +622,55 @@ export const createPracticeSlice: StateCreator<
           const nextPlayer = newState.players[newState.currentPlayerIndex];
           if (nextPlayer?.publicKey.startsWith("AI_")) {
             const adjustedDelay = 2000 / playbackSpeed;
-            setTimeout(() => get().processAITurn(), adjustedDelay);
+            scheduleAiTick(get, adjustedDelay);
           }
         } else {
           const advancedState = PirateGameManager.advanceTurn(gameState);
           set({ gameState: advancedState });
           recordReasoning(decision.reasoning);
-          setTimeout(() => get().processAITurn(), 1000 / playbackSpeed);
+          scheduleAiTick(get, 1000 / playbackSpeed);
         }
       } else {
         const advancedState = PirateGameManager.advanceTurn(gameState);
         set({ gameState: advancedState });
         recordReasoning(decision.reasoning);
-        setTimeout(() => get().processAITurn(), 1000 / playbackSpeed);
+        scheduleAiTick(get, 1000 / playbackSpeed);
       }
+    } else if (gameState.scenario?.id === "blackwater") {
+      // Scripted scenario rival: deterministic policy, not generic AI. The
+      // round-3 intercept is a simulated order inside practice only.
+      const order = blackwaterRivalAction(gameState);
+      let updatedState = gameState;
+      if (order) {
+        const result = PirateGameManager.processTurnAction(
+          gameState,
+          order,
+          actionRng(gameState),
+        );
+        // Pass on an invalid scripted order rather than crashing.
+        if (result.success) updatedState = result.updatedGameState;
+      }
+      updatedState = PirateGameManager.advanceTurn(updatedState);
+
+      set({
+        gameState: {
+          ...updatedState,
+          players: updatedState.players.map((p) => ({
+            ...p,
+            ships: [...p.ships],
+          })),
+        },
+      });
+
+      if (updatedState.gameStatus !== "completed") {
+        const nextPlayer = updatedState.players[updatedState.currentPlayerIndex];
+        if (nextPlayer?.publicKey.startsWith("AI_")) {
+          scheduleAiTick(get, 1500 / playbackSpeed);
+        } else {
+          get().startTurn();
+        }
+      }
+      return;
     } else {
       // Record the AI's reasoning for the Thought Stream panel even in
       // single-player practice: processAITurn alone discards it.
@@ -527,7 +716,7 @@ export const createPracticeSlice: StateCreator<
       if (nextPlayer?.publicKey.startsWith("AI_")) {
         const baseDelay = isAIvsAIMode ? 800 : 1500;
         const adjustedDelay = baseDelay / playbackSpeed;
-        setTimeout(() => get().processAITurn(), adjustedDelay);
+        scheduleAiTick(get, adjustedDelay);
       } else if (!isAIvsAIMode) {
         // Helm is yours again in a skirmish: restart the decision clock so
         // the speed bonus is measured, not stuck at 00s.
@@ -537,7 +726,8 @@ export const createPracticeSlice: StateCreator<
   },
 
   exitPracticeMode: () => {
-    savePracticeGame(null);
+    bumpAiTickToken();
+    if (!get().gameState?.scenario) savePracticeGame(null);
     get().stopTurnTimer();
     set({
       gameState: null,
@@ -553,6 +743,7 @@ export const createPracticeSlice: StateCreator<
   },
 
   startAIvsAIGame: (difficulty1, difficulty2, speed = 1) => {
+    bumpAiTickToken();
     try {
       const aiPlayer1 = PirateGameManager.createAIPlayer("demo", difficulty1);
       const aiPlayer2 = PirateGameManager.createAIPlayer("demo", difficulty2);
@@ -593,12 +784,7 @@ export const createPracticeSlice: StateCreator<
       });
 
       setTimeout(() => set({ showMessage: null }), 3000);
-      setTimeout(() => {
-        const currentState = get().gameState;
-        if (currentState && get().isAIvsAIMode) {
-          get().processAITurn();
-        }
-      }, 1000);
+      scheduleAiTick(get, 1000);
 
       return true;
     } catch (error) {

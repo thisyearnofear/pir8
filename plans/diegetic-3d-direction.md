@@ -1,6 +1,6 @@
 # PIR8 — Diegetic 3D Direction
 
-Status: **design direction approved, not started.** Supersedes the "polish the dashboard" line of work.
+Status: **historical — superseded for gameplay** by [A living miniature sea](miniature-sea.md) (Dec 21 2026). Kept for its reference-repo notes; the diegetic chart-table groundwork it described has shipped.
 
 Decision (Nov 27 2026): upgrade **modality** before polishing pixels. Chosen direction: **Full diegetic 3D**, executed as a *captain's chart table* — a top-down-ish 3D scene, not a third-person world.
 

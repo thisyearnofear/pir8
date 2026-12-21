@@ -52,6 +52,12 @@ Player action in web/mobile UI
 
 Practice mode can run locally without a wallet. On-chain competitive and challenge flows must reconcile against program state.
 
+### Target: one match lifecycle
+
+The [integration plan](../plans/living-treasure-sea.md) puts scenario selection before play. GameShell loads a versioned starting position (`?voyage=blackwater&day=…`); players and agents issue the same orders. The practice engine resolves locally; the competitive client submits orders and reconciles authoritative results. The chart, ledger, replay and observer views consume permitted events from that result, not independent simulations.
+
+Local source now implements one automatic settlement per round on both sides: practice `rulesVersion: 2` games settle in `settleRoutes`, and the contract's `GameMode::Voyage` settles in `PirateGame::on_round_wrap` (public `intercept_route` orders and a queued forecast included). Legacy accounts still collect manually at the flat rate — parity claims wait on deployment and verification.
+
 ## Program architecture
 
 The canonical Anchor source path is `programs/pir8-game`. The frontend consumes the generated IDL rather than duplicating instruction layouts manually. If the program source is absent in a local working tree, restore it before making program changes.
@@ -210,9 +216,9 @@ MagicBlock VRF weather is **integrated on devnet** (program `2TZwkCc8ffz7NGWYF3k
 
 Full research notes and proof links are in [MAGICBLOCK_INTEGRATION.md](./MAGICBLOCK_INTEGRATION.md).
 
-### 1. MagicBlock VRF (live request path)
+### 1. MagicBlock VRF (live devnet request and callback)
 
-`request_weather_randomness` / `callback_weather_randomness` plus a per-game `WeatherState` PDA (`pending_seed`/`request_count`/`fulfilled_count`; stale callbacks ignored). Requests are accepted on-chain (explorer-proven); live fulfillment depends on the shared devnet oracle. Client loop (`WeatherControl` + store actions) polls `WeatherState` and treats pending as the normal state. `debug_settle_weather` (authority-only, dev demo) exercises the settle path without the oracle — remove before competitive use.
+The deployed `request_weather_randomness` / `callback_weather_randomness` pair settled Calm for four turns on Casual game `808343882`. `WeatherControl` polls the `WeatherState` PDA but counters also include manual actions. `/proof?request=<signature>` and the read-only CLI share `src/lib/server/weatherReceipt.mjs` to verify the matching finalized callback separately. The deployed manual debug path is not oracle proof. Local source denies it by default; the upgraded Voyage rules have not been deployed.
 
 ### 2. Ephemeral Rollup match sessions (designed, not implemented)
 

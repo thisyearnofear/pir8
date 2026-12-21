@@ -2,7 +2,7 @@
 
 ## Overview
 
-PIR8 is a privacy-oriented strategic naval combat game on Solana. Players command fleets, contest territory, manage resources, and compete in stake-backed matches and tournaments.
+PIR8 is a privacy-oriented strategic naval combat game on Solana. Players command fleets, contest territory and manage resources. See [VISION.md](./VISION.md) for direction and [the integration plan](../plans/living-treasure-sea.md) for the current roadmap.
 
 The current frontend uses the canonical devnet program and checked-in IDL. Rebuilding or modifying the on-chain program requires the Anchor/Rust toolchain; running the frontend does not.
 
@@ -21,8 +21,9 @@ For the frontend:
 
 - Node.js 20+ recommended
 - pnpm 10+
-- Solana wallet (Phantom, Solflare, or Backpack)
 - Helius devnet RPC key
+
+A Solana wallet (Phantom, Solflare, or Backpack) is needed only for on-chain play; practice runs without one.
 
 For smart-contract development:
 
@@ -62,7 +63,7 @@ Optional services such as Supabase, Venice AI, and Pump.fun are not required for
 pnpm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000), connect a devnet wallet, and use the practice or challenge flow.
+Open [the game](http://localhost:3000/) and choose **Take the Helm** or **Start Private Skirmish**. Practice needs no wallet; connect a devnet wallet only for on-chain play.
 
 ## Useful commands
 

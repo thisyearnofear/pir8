@@ -68,7 +68,8 @@ export function useGameLifecycle(options: GameLifecycleOptions = {}): GameLifecy
   // Sync state
   const [isSyncing, setIsSyncing] = useState(false);
   const [lastSync, setLastSync] = useState(0);
-  const lastVersionRef = useRef<number>(0);
+  const lastVersionRef = useRef<string>("");
+  const syncInFlightRef = useRef(false);
   const syncTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -109,94 +110,73 @@ export function useGameLifecycle(options: GameLifecycleOptions = {}): GameLifecy
   // ===========================================================================
 
   const performSync = useCallback(async () => {
-    if (!gameId || isSyncing) return;
+    if (!gameId || syncInFlightRef.current) return;
     // Offline practice / demo games have no on-chain account. Polling the
     // RPC for them just burns rate-limit and spams "not found" logs.
     if (gameId.startsWith("practice_") || gameId.startsWith("ai_demo_")) return;
     if (usePirateGameStore.getState().gameMode === "practice") return;
 
+    syncInFlightRef.current = true;
+    setIsSyncing(true);
     try {
-      setIsSyncing(true);
-
       const { fetchGameStateClient } = await import('../lib/client/gameStateClient');
+      const { onChainToGameState } = await import('../lib/client/typeAdapters');
       const gameIdNum = parseInt(gameId.replace(/[^\d]/g, ''), 10);
       const onChainState = await fetchGameStateClient(gameIdNum);
 
       if (!onChainState) return;
 
-      // Check if state actually changed
-      const newVersion = onChainState.turnNumber * 1000 + onChainState.currentPlayerIndex;
+      // Guard against stale responses: bail if the match changed or the
+      // component's gameId moved on while the fetch was in flight.
+      const latest = usePirateGameStore.getState().gameState;
+      if (!latest || latest.gameId !== gameId) return;
+      // Ignore an outdated fetch: if local state advanced past this response
+      // while it was in flight, applying it would rewind the game.
+      if (latest.turnNumber > onChainState.turnNumber) return;
+      // Same turn, but the fetched player index lags the store's — applying
+      // it would step the active game backwards.
+      if (
+        latest.gameStatus === 'active' &&
+        latest.turnNumber === onChainState.turnNumber &&
+        onChainState.currentPlayerIndex < latest.currentPlayerIndex
+      ) return;
+
+      const newVersion = JSON.stringify([
+        gameId,
+        onChainState.turnNumber,
+        onChainState.currentPlayerIndex,
+        onChainState.weatherType,
+        onChainState.weatherDuration,
+        onChainState.status,
+        onChainState.playerCount,
+      ]);
       if (newVersion === lastVersionRef.current) {
         return; // No changes, skip update
       }
 
-      lastVersionRef.current = newVersion;
-
-      // Transform and update state
-      const mappedPlayers: Player[] = onChainState.players.map((p: any) => ({
-        id: p.pubkey.toString(),
-        name: `Pirate ${p.pubkey.toString().slice(0, 4)}`,
-        publicKey: p.pubkey.toString(),
-        avatar: '/avatars/pirate1.png',
-        resources: {
-          gold: p.resources.gold,
-          crew: p.resources.crew,
-          cannons: p.resources.cannons,
-          supplies: p.resources.supplies,
-          rum: 0
-        },
-        ships: p.ships.map((s: any) => ({
-          id: s.id,
-          name: `${Object.keys(s.shipType)[0]}`,
-          type: Object.keys(s.shipType)[0],
-          stats: {
-            health: s.health,
-            maxHealth: s.maxHealth,
-            attack: s.attack,
-            defense: s.defense,
-            speed: s.speed,
-            range: 1,
-            cargoCapacity: 100
-          },
-          position: { x: s.positionX, y: s.positionY },
-          ownerId: p.pubkey.toString()
-        })),
-        controlledTerritories: p.controlledTerritories,
-        totalScore: p.totalScore,
-        isActive: p.isActive,
-        scanCharges: p.scanCharges || 3,
-        scannedCoordinates: p.scannedCoordinates || [],
-        speedBonusAccumulated: p.speedBonusAccumulated || 0,
-        averageDecisionTimeMs: p.averageDecisionTimeMs || 0,
-        totalMoves: p.totalMoves || 0
-      }));
-
-      const rawStatus = onChainState.status ? Object.keys(onChainState.status)[0] : 'waiting';
-      const statusKey = (rawStatus || 'waiting').toLowerCase();
-
-      const correctGameId = gameState?.gameId || '0';
+      const adapted = onChainToGameState(onChainState);
       const updatedGameState: GameState = {
-        ...gameState,
-        gameId: correctGameId,
-        gameMode: (gameState?.gameMode || 'on-chain') as any,
-        gameMap: gameState?.gameMap || { cells: [], size: 10 },
-        currentPhase: gameState?.currentPhase || 'deployment',
-        pendingActions: gameState?.pendingActions || [],
-        eventLog: gameState?.eventLog || [],
-        players: mappedPlayers,
-        gameStatus: statusKey as 'waiting' | 'active' | 'completed',
-        currentPlayerIndex: onChainState.currentPlayerIndex,
-        turnNumber: onChainState.turnNumber,
+        ...adapted,
+        gameId: latest.gameId,
+        gameMode: latest.gameMode,
+        currentPhase: latest.currentPhase,
+        pendingActions: latest.pendingActions,
+        eventLog: latest.eventLog,
+        turnTimeRemaining: latest.turnTimeRemaining,
       };
 
       setGameState(updatedGameState);
+      // Mark the version only after adaptation + store update succeeded, so a
+      // thrown adapter doesn't permanently suppress this chain state.
+      lastVersionRef.current = newVersion;
       setLastSync(Date.now());
     } catch (error) {
       console.error('Sync error:', error);
     } finally {
+      syncInFlightRef.current = false;
       setIsSyncing(false);
     }
-  }, [gameId, gameState, setGameState, isSyncing]);
+  }, [gameId, setGameState]);
 
   // Debounced sync (500ms)
   const debouncedSync = useCallback(() => {
@@ -228,6 +208,9 @@ export function useGameLifecycle(options: GameLifecycleOptions = {}): GameLifecy
     if (!enableSync || !gameId) return;
     if (gameId.startsWith("practice_") || gameId.startsWith("ai_demo_")) return;
     if (usePirateGameStore.getState().gameMode === "practice") return;
+
+    // New match: drop the previous version marker so the first fetch applies.
+    lastVersionRef.current = "";
 
     // Initial sync
     debouncedSync();

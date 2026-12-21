@@ -21,6 +21,7 @@ interface AIStreamPanelProps {
 const ACTION_ICONS: Record<string, IconName> = {
   claim_territory: 'claim',
   attack: 'attack',
+  intercept_route: 'target',
   move_ship: 'move',
   build_ship: 'build',
   pass: 'close',

@@ -31,8 +31,13 @@ export const durations = {
   handoffIn: 380,
   unroll: 1200,
   glide: 3400,
+  /** Broadside camera shots — the one skippable budget exception. */
+  cinematic: 2600,
+  balanced: 1050,
   instrumentFade: 600,
   flatToggle: 400,
+  /** Storm arrival sweep across the open sea after a confirmed change. */
+  stormFront: 2400,
 } as const;
 
 export type DurationName = keyof typeof durations;
@@ -60,6 +65,7 @@ export const effects = {
   HANDOFF: '08 HANDOFF',
   GLIDE: '09 GLIDE',
   SOUNDING: '10 SOUNDING',
+  STORM_FRONT: '14 STORM-FRONT',
 } as const;
 
 /** CSS shorthand helper so components never hand-write a transition string. */

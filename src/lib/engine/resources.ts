@@ -10,6 +10,7 @@ import { GAME_CONFIG } from "../../utils/constants";
 import { GameBalance } from "../gameBalance";
 import { initializeShipAbility } from "../shipAbilities";
 import { coordinateToString, stringToCoordinate, analyzeGameState } from "./utils";
+import { portGold } from "./weather";
 
 export class ResourceEngine {
   static processResourceCollectionAction(
@@ -18,6 +19,16 @@ export class ResourceEngine {
   ) {
     const { data, player } = action;
     const { shipId } = data;
+
+    // Rules v2 settles income automatically at the round boundary; manual
+    // collection would double-pay.
+    if (gameState.rulesVersion === 2) {
+      return {
+        updatedGameState: gameState,
+        success: false,
+        message: "Income settles automatically at the end of the round",
+      };
+    }
 
     if (!shipId) {
       return {
@@ -75,7 +86,12 @@ export class ResourceEngine {
       };
     }
 
-    const baseResources = TERRITORY_RESOURCE_GENERATION[territory.type];
+    const baseResources = {
+      ...TERRITORY_RESOURCE_GENERATION[territory.type],
+    };
+    if (territory.type === "port") {
+      baseResources.gold = portGold(gameState.globalWeather);
+    }
     if (!baseResources || Object.keys(baseResources).length === 0) {
       return {
         updatedGameState: gameState,

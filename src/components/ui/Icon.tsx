@@ -69,6 +69,8 @@ import {
   TrendingUp,
   Trophy,
   Users,
+  Volume2,
+  VolumeX,
   Waves,
   Wind,
   X,
@@ -149,7 +151,9 @@ export type IconName =
   | 'trend-down'
   | 'circle-dot'
   | 'box'
-  | 'copy';
+  | 'copy'
+  | 'volume'
+  | 'volume-off';
 
 const registry: Record<IconName, LucideIcon> = {
   ship: Ship,
@@ -225,6 +229,8 @@ const registry: Record<IconName, LucideIcon> = {
   'circle-dot': CircleDot,
   box: FileText,
   copy: Copy,
+  volume: Volume2,
+  'volume-off': VolumeX,
 };
 
 export interface IconProps {

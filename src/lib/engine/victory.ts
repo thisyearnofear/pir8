@@ -35,9 +35,53 @@ export class VictoryEngine {
       return { isGameOver: true, winner: null, updatedGameState };
     }
 
+    // Named scenarios use their own finish line instead of the ordinary
+    // victory/score checks: Blackwater is a fixed-length gold objective.
+    if (gameState.scenario?.id === "blackwater") {
+      const rounds = gameState.scenario.rounds;
+      if (gameState.turnNumber <= rounds) {
+        return { isGameOver: false, winner: null, updatedGameState: gameState };
+      }
+      let best: Player | null = null;
+      let tied = false;
+      for (const player of gameState.players) {
+        if (!best || player.resources.gold > best.resources.gold) {
+          best = player;
+          tied = false;
+        } else if (player.resources.gold === best.resources.gold) {
+          tied = true;
+        }
+      }
+      const updatedGameState: GameState = {
+        ...gameState,
+        gameStatus: "completed" as const,
+        winner: tied ? undefined : best?.publicKey,
+      };
+      return {
+        isGameOver: true,
+        winner: tied ? null : best,
+        updatedGameState,
+      };
+    }
+
     for (const player of activePlayers) {
+      // Under v2 a wreck is transient salvage, not a holding: a captain who
+      // just claimed it cannot ride it to a territory win before it resolves.
+      const scored =
+        gameState.rulesVersion === 2
+          ? {
+              ...player,
+              controlledTerritories: player.controlledTerritories.filter(
+                (coord) => {
+                  const [x, y] = coord.split(",").map(Number);
+                  if (x === undefined || y === undefined) return true;
+                  return gameState.gameMap.cells[x]?.[y]?.type !== "treasure";
+                },
+              ),
+            }
+          : player;
       const victory = GameBalance.checkVictoryConditions(
-        player,
+        scored,
         gameState.players,
         gameState.gameMap,
       );

@@ -119,7 +119,7 @@ const BLOCKCHAIN_TEASERS: Record<string, string[]> = {
 
 const TUTORIAL_TIPS: string[] = [
     "Pro tip: Control ports to build more ships. More ships mean more options!",
-    "Remember: Ships on treasure tiles collect extra gold every turn!",
+    "Remember: a wreck is one haul of salvage — take it before a rival's frigate cuts the route!",
     "Keep an eye on the weather - storms can slow ye down or damage yer fleet!",
     "Balance yer resources! Gold builds ships, but crew and cannons win battles!",
     "Don't spread too thin - sometimes defendin' what ye have beats conquerin' more!",

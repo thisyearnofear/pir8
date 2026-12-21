@@ -4,14 +4,13 @@
 
 "use client";
 
+import { Suspense } from "react";
 import GameShell from "@/components/GameShell";
-import { StartupDiagnostics } from "@/lib/startupDiagnostics";
 
 export default function Home() {
   return (
-    <>
-      <StartupDiagnostics />
+    <Suspense fallback={null}>
       <GameShell />
-    </>
+    </Suspense>
   );
 }

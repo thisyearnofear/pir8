@@ -12,6 +12,7 @@ import { Icon } from "@/components/ui/Icon";
 import PirateMap from "./PirateMap";
 import PlayerStats from "./PlayerStats";
 import BattleInfoPanel from "./BattleInfoPanel";
+import { portGold } from "@/lib/engine/weather";
 
 // =============================================================================
 // TYPES
@@ -304,7 +305,7 @@ export default function SpectatorView({
               Recent events
             </h3>
             <div className="max-h-48 space-y-2 overflow-y-auto">
-              {gameState.eventLog
+              {(gameState.eventLog ?? [])
                 .slice(-5)
                 .reverse()
                 .map((event) => (
@@ -336,6 +337,9 @@ export default function SpectatorView({
             selectedShipId={undefined}
             currentPlayerPK={undefined}
             scannedCoordinates={[]}
+            weather={gameState.globalWeather}
+            lastEvent={gameState.eventLog?.at(-1)}
+            portRate={portGold(gameState.rulesVersion === 2 ? gameState.globalWeather : null)}
           />
         </div>
 

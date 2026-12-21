@@ -66,9 +66,11 @@ export const usePracticeState = () =>
   usePirateGameStore(
     useShallow((state) => ({
       startPracticeGame: state.startPracticeGame,
+      startBlackwater: state.startBlackwater,
       makePracticeMove: state.makePracticeMove,
       makePracticeAttack: state.makePracticeAttack,
       makePracticeClaim: state.makePracticeClaim,
+      makePracticeIntercept: state.makePracticeIntercept,
       exitPracticeMode: state.exitPracticeMode,
       processAITurn: state.processAITurn,
     })),
@@ -128,5 +130,6 @@ export const useOnChainActions = () =>
       requestWeather: state.requestWeather,
       fetchWeatherState: state.fetchWeatherState,
       debugSettleWeather: state.debugSettleWeather,
+      interceptRoute: state.interceptRoute,
     })),
   );

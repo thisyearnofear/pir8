@@ -122,8 +122,24 @@ export interface Player {
   revealedCoordinates?: string[]; // Coordinates this player has revealed
 }
 
+// On-chain Voyage is normalized to Casual + rulesVersion 2 by the adapters.
 export type OnChainGameMode = "Casual" | "Competitive" | "AgentArena";
 export type GameMode = "on-chain" | "practice" | "spectator";
+
+/** One captain's receipt for a completed round under rules version 2. */
+export interface RoundIncome {
+  round: number;
+  /** The port rate that priced this round (frozen before settlement). */
+  portRate: number;
+  /** Net gold paid from held ports after interdiction. */
+  gold: number;
+  crew: number;
+  supplies: number;
+  /** Net gold from wreck salvage (one-time treasure). */
+  salvage: number;
+  /** Gold an enemy interception denied this round. */
+  denied: number;
+}
 
 export interface GameState {
   gameId: string;
@@ -134,6 +150,18 @@ export interface GameState {
   gameStatus: "waiting" | "active" | "completed";
   winner?: string;
   turnNumber: number;
+  /** Rules version. Absent means the original saved rules (manual collection). */
+  rulesVersion?: 2;
+  /** Public intercept orders for the current round: captain -> coordinate. */
+  intercepts?: Record<string, string>;
+  /** Last settled round's income per captain. */
+  lastIncome?: Record<string, RoundIncome>;
+  /** Every settled round's receipts, oldest first (scenario matches only). */
+  incomeHistory?: Record<string, RoundIncome>[];
+  /** Named scenario configuration (Blackwater). */
+  scenario?: { id: "blackwater"; day: string; rounds: number };
+  /** Forecast waiting to activate at the next round boundary (chain Voyage). */
+  queuedWeather?: WeatherEffect;
   // CLIENT-ONLY: currentPhase, pendingActions, globalWeather, eventLog, turnTimeRemaining are not on-chain
   currentPhase: "deployment" | "movement" | "combat" | "resource_collection";
   turnTimeRemaining?: number;
@@ -171,7 +199,8 @@ export interface GameAction {
     | "collect_resources"
     | "build_ship"
     | "claim_territory"
-    | "scan_coordinate";
+    | "scan_coordinate"
+    | "intercept_route";
   data: ActionData;
   timestamp: number;
   signature?: string;

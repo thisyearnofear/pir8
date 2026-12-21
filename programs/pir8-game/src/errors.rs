@@ -46,4 +46,10 @@ pub enum GameError {
     InvalidWeatherSeed,
     #[msg("No live weather request to settle")]
     NoWeatherRequestPending,
+    #[msg("Active weather has not expired yet")]
+    WeatherStillActive,
+    #[msg("Voyage income settles automatically at the round wrap")]
+    AutomaticIncome,
+    #[msg("Invalid intercept order")]
+    InvalidIntercept,
 }

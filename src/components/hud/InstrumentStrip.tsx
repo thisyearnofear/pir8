@@ -23,6 +23,7 @@
 
 import { Icon, type IconName } from '../ui/Icon';
 import { Tooltip } from '../Tooltip';
+import { portGold } from '@/lib/engine/weather';
 import type { Resources, WeatherEffect } from '@/types/game';
 
 export interface InstrumentStripProps {
@@ -34,6 +35,11 @@ export interface InstrumentStripProps {
   weather?: WeatherEffect | null;
   resources?: Resources | null;
   isPracticeMode: boolean;
+  /** v2 route-economy matches price ports off the live forecast. */
+  rulesVersion?: 2;
+  /** Named scenario match (Blackwater): Stores stow on narrow tables since
+   *  gold is the only resource that matters there. */
+  scenario?: boolean;
   /** Observer HUD for AI-vs-AI demos: no helm, no player copy. */
   isSpectator?: boolean;
   menuOpen: boolean;
@@ -92,12 +98,19 @@ export function InstrumentStrip({
   weather,
   resources,
   isPracticeMode,
+  rulesVersion,
+  scenario,
   isSpectator,
   menuOpen,
   onToggleMenu,
 }: InstrumentStripProps) {
   const bonus = speedBonusTier(decisionTimeMs);
   const weatherDisplay = weather ? WEATHER_DISPLAY[weather.type] : undefined;
+  // The port rate the weather is actually paying. Practice always plays the
+  // new economy; on-chain matches follow the account's rules version.
+  const portRate = portGold(
+    isPracticeMode || rulesVersion === 2 ? weather : undefined,
+  );
   const opponent = currentPlayerName.trim() || 'Opponent';
 
   return (
@@ -153,8 +166,10 @@ export function InstrumentStrip({
         )}
       </div>
 
-      {/* WEATHER — the sky, named in text, with its remaining duration. */}
-      <div className="p8-cluster">
+      {/* WEATHER — the sky, named in text, with its remaining duration.
+          v2 matches repeat this in the voyage ledger, so it stows on
+          narrow tables. */}
+      <div className={rulesVersion === 2 ? 'p8-cluster p8-stow-sm' : 'p8-cluster'}>
         <div className="p8-cell">
           <span className="p8-label">Weather</span>
           <span className="p8-cell-row">
@@ -167,14 +182,20 @@ export function InstrumentStrip({
               className="p8-value"
               style={{ fontSize: 'var(--p8-fs-sm)', whiteSpace: 'nowrap' }}
             >
-              {weatherDisplay?.label ?? 'Calm'}
+              {weatherDisplay?.label ?? 'Clear'}
+            </span>
+            <span
+              className="p8-value p8-text-mute"
+              style={{ fontSize: 'var(--p8-fs-xs)', whiteSpace: 'nowrap' }}
+            >
+              {portRate}g/port
             </span>
             {weather && weather.duration > 0 && (
               <span
                 className="p8-value p8-text-mute"
                 style={{ fontSize: 'var(--p8-fs-xs)' }}
               >
-                {weather.duration}t
+                {weather.duration}r
               </span>
             )}
           </span>
@@ -184,7 +205,10 @@ export function InstrumentStrip({
       {/* STORES — the six resources. Lower-priority stores stow away on narrow
           tables rather than forking the layout. */}
       {resources && (
-        <div className="p8-cluster" aria-label="Stores">
+        <div
+          className={scenario ? 'p8-cluster p8-stow-sm' : 'p8-cluster'}
+          aria-label="Stores"
+        >
           {STORE_CELLS.map(({ key, icon, label, hideBelow }) => (
             <div
               key={key}

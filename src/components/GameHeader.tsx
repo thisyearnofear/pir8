@@ -24,15 +24,32 @@ interface GameHeaderProps {
   playerCount?: number;
 }
 
+/** Wallet-gated connect button, shared by the header and the harbor title
+ * screen. Rendered outside any native dialog so adapter portals still work. */
+export function HarborWallet() {
+  const { ready: walletReady } = useSafeWallet();
+  return (
+    <div className="min-h-[40px]">
+      {walletReady ? (
+        <WalletButtonWrapper />
+      ) : (
+        <div
+          aria-hidden="true"
+          className="inline-flex min-h-[40px] items-center rounded-[var(--p8-radius)] border border-[var(--p8-brass-line)] bg-[var(--p8-deep)] px-3 py-2 text-sm font-bold text-[var(--p8-vellum-mute)]"
+        >
+          Select Wallet
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function GameHeader({
   onSpectatorMode,
   onOpenReferral,
   onOpenLeaderboard,
   playerCount,
 }: GameHeaderProps) {
-  // WalletMultiButton throws without its provider chain, which loads after
-  // first paint — hold a quiet placeholder until then.
-  const { ready: walletReady } = useSafeWallet();
   const { isMuted, toggleMute } = useSoundEffects();
   return (
     <header
@@ -111,18 +128,7 @@ export default function GameHeader({
             <span className="hidden sm:inline">Ranks</span>
           </button>
 
-          <div className="min-h-[40px]">
-            {walletReady ? (
-              <WalletButtonWrapper />
-            ) : (
-              <div
-                aria-hidden="true"
-                className="inline-flex min-h-[40px] items-center rounded-[var(--p8-radius)] border border-[var(--p8-brass-line)] bg-[var(--p8-deep)] px-3 py-2 text-sm font-bold text-[var(--p8-vellum-mute)]"
-              >
-                Select Wallet
-              </div>
-            )}
-          </div>
+          <HarborWallet />
         </div>
       </div>
     </header>

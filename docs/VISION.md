@@ -1,148 +1,41 @@
-# PIR8 Vision & Roadmap
+# PIR8: The Living Treasure Sea
 
-## Overview
+Command a fleet. Read the weather. Outwit the other captain.
 
-PIR8 is a **privacy-oriented strategic naval combat platform** combining session key architecture with skill-based competitive gameplay on Solana.
+A storm is closing Port Royal. You can send a sloop to the wreck for ten gold or hold a port that will pay only four over the next two rounds. Reef knows the wreck is valuable. Where will they send their frigate?
 
-**Core Mission**: Transform Web3 gaming from luck-based speculation to skill-based competition with privacy-aware principles.
+That is the decision we want a new captain to face within a minute of taking the helm. Weather changes what the routes are worth. Hidden orders make the obvious route dangerous. A replay lets another captain try the same position.
 
-**Entertainment Finance framing**: PIR8 turns competitive play into a market-like spectator product: players commit stake, control productive resources, compete for scarce positions, and generate replayable outcomes that other players can watch, share, and react to. The near-term implementation should stay on devnet/test value until prize, gaming, and jurisdiction constraints are deliberately designed.
+## One game, one chart table
 
-## Current Product Direction
+The [living miniature sea](../plans/miniature-sea.md) plan governs how this plays moment to moment.
 
-The next phase of PIR8 is to move from "pirate strategy game on Solana" to a sharper product:
+This is the product direction, not a list of shipped features. Open `/` and take command. A first voyage teaches the real rules through contextual hints. A regular skirmish, a daily challenge and a competitive match use the same chart, fleet controls, order vocabulary, economy and logbook. They differ in starting conditions, opponent and who validates the outcome. There is no separate competition game.
 
-> Private tactical naval warfare where scouting, deception, ambushes, and wallet privacy are part of the game.
+- **Command.** Select a ship, draw a route in ink, preview its risk and seal an order. Both captains plan against the same forecast without seeing the other's orders.
+- **Intelligence.** The brass barometer shows weather and remaining rounds. The ledger shows the port rate, cargo at risk and projected return if intercepted. Keep unknowns unknown.
+- **Engagement.** Watch miniature hulls turn broadside, wakes cross, and flags change hands. A cannon hit and the ledger entry tell the same story. Keep longer camera moves skippable and out of live input. The flat chart, keyboard, touch and reduced motion must offer the same decisions.
+- **Spectate.** Follow public territory, fleet and income changes. Never reveal a plan to a spectator before opponents can see it.
+- **Challenge.** Share the moment before the ambush. A friend plays from the same permitted position, then compares their route with yours. A replay shows what happened; a challenge asks what you would do.
 
-Privacy should be visible as gameplay, not only as infrastructure. The fastest route to a memorable product is an instant-play skirmish loop where players scout hidden waters, hide intent, reveal ambushes, and then share a challenge or replay moment.
+## The Daily Storm
 
-See [MAGICBLOCK_INTEGRATION.md](./MAGICBLOCK_INTEGRATION.md) for the proposed MagicBlock execution layer and [DEVELOPMENT.md](./DEVELOPMENT.md) for current engineering workflow.
+**Battle of Blackwater** is the first named encounter. It is a starting position in PIR8, not a new client or a permanent three-button tutorial. Its mechanics must also appear in ordinary skirmishes. Each day's chart fixes the rules version, initial fleets, board, weather sequence and rival policy so captains can compare decisions. Playing needs no wallet. A ranked score needs authoritative validation. Practice, verified weather and verified results are different claims.
 
-## Core Pillars
+## What belongs to a captain
 
-### 1. Privacy-Oriented Gaming
-- **Session Key Architecture**: Reduced wallet friction and operational pseudonymity via ephemeral session keys (no server signing required)
-- **Private Tactical Identity**: Session keys keep routine game actions from requiring the main wallet, but the public delegation transaction means the setup is not strongly unlinkable
-- **Privacy as Gameplay**: Fog, scouting, deception, and reveal moments make privacy legible to players
-- **Regulatory Compliance**: Privacy without compromising legal requirements
+Gold, cargo, crew and territory are in-match resources. Skill and information, not wallet balance, decide who wins. The 70/30 skill-to-luck split is a design intention, not a measured result. Scouting, deception, ambushes and control of productive routes are the core of play. Session keys reduce signing friction; they do not make orders private or wallets anonymous.
 
-### 2. Skill + Luck Balance (70% Skill / 30% Luck)
-- **Hidden-Information Strategy**: Scout, deceive, commit, and reveal
-- **Fleet Strategy**: Ship positioning, type selection, resource allocation
-- **Economic Depth**: Resource management drives tactical decisions
-- **Territory Control**: Strategic map control with competing victory conditions
-- **Weather Adaptation**: Dynamic conditions force real-time strategy adjustments
+Longer term, a captain could keep a **Voyage Chart** of a decisive battle: routes, discoveries, storms, the result and links to the underlying receipts. Ships could carry their service history and cosmetic distinctions without selling combat advantages. A wallet-owned collectible is optional, never the ticket to play. Treat editable traits as presentation, not proof. No token launch, trading, entry fee or prize is needed for the core loop.
 
-### 3. Tournament Economics
-- **Seasonal Competitions**: Monthly/quarterly tournaments with transparent prize accounting
-- **Community Tokens**: Tournament-specific incentives backed by explicit liquidity design
-- **Performance Rewards**: Top finishers earn rewards based on verifiable competitive outcomes
-- **Execution Layer Exploration**: MagicBlock VRF weather is live on devnet (request path + client loop; oracle fulfillment pending); Ephemeral Rollup match sessions remain a candidate primitive, not implemented
+## Delivery order
 
-### 4. Viral Growth
-- **Challenge Links**: "Beat my fleet in 5 minutes" as the default share object
-- **Ambush Replays**: Share the decisive reveal, comeback, or bounty kill
-- **Social Proof**: Leaderboards, achievements, reputation systems
-- **Spectator Mode**: Watch top players and AI captains compete
-- **Creator Economy**: Streamers and content creators can monetize
+1. **Integrate the economy.** Bring route forecasts, interception and a clear end-of-round account into normal play. Test the same decision under two forecasts.
+2. **Make decisions replayable.** Ship Blackwater through the main game, daily challenges, playable shared positions and a public spectator view. Test human and agent captains against identical rules.
+3. **Prove competitive play.** Verify the oracle callback and payout path, then validate confidential simultaneous orders, scoped sessions, round deadlines and durable results before offering ranked play.
+4. **Grow the world.** Explore autonomous convoys, seasonal leagues, creator charts, tournaments and optional voyage collectibles after the match loop works.
 
-## The Problem We Solve
-
-### Current Web3 Gaming Issues
-1. **Pay-to-Win Dominance**: Whales control outcomes
-2. **Ponzi Economics**: Unsustainable token models
-3. **No Skill Expression**: Luck-based or trivial mechanics
-4. **Poor UX**: Clunky wallets, slow transactions
-5. **Identity Exposure and Weak Privacy**: Main-wallet activity is public, and current session keys do not hide match state
-
-### Our Solution
-1. **Skill-Based Competition**: Win through strategy, not wallet size
-2. **Sustainable Economics**: Tournament pools with transparent accounting and explicit backing policy
-3. **Deep Gameplay**: Multiple skill layers and meta-game
-4. **Seamless UX**: Instant practice/watch entry before wallet friction
-5. **Privacy Options**: Session-key architecture for lower-friction, pseudonymous competitive play (zero server cost)
-6. **Viral Moments**: Ambushes, bounties, and challenge links create natural sharing
-
-## Product Strategy
-
-### Phase 1: Foundation
-**Status**: Core devnet mechanics implemented; product hardening still in progress
-
-**Completed**:
-- ✅ Solana smart contracts (deployed to devnet)
-- ✅ 10x10 strategic map with territory types
-- ✅ Fleet system (4 ship types with distinct roles)
-- ✅ Core instructions (move, attack, claim, build)
-- ✅ Wallet integration (Phantom, Solflare, Backpack)
-- ✅ Helius real-time monitoring
-- ✅ Session-key delegation (using the existing AgentRegistry delegate pattern)
-- ✅ Resource economy (framework ready)
-- ✅ Skill mechanics (scanning system, timing bonuses)
-
-### Phase 2: Tactical Privacy Loop (In Progress)
-**Goal**: Make scouting, deception, and reveal moments the core skill loop
-
-- 🔧 **Fog of War**: Hidden ship positions until adjacent/detected
-- 🔧 **Intel System**: Reconnaissance missions, map scouting
-- 🔧 **Deception System**: Ghost fleets, decoys, and masked intent
-- 🔧 **Threat Previews**: Movement range, attack range, and expected damage
-- 🔧 **Advanced Tactics**: Multi-turn strategy rewards, combo bonuses
-- 🔧 **Economic Leverage**: Resource control → power projection
-
-### Phase 3A: Verifiable Match Infrastructure
-**Goal**: Make randomness, session execution, and settlement evidence credible before scaling stakes
-
-- ✅ **VRF evaluation**: Proven — `request_weather_randomness`/`callback_weather_randomness` + `WeatherState` PDA ship in the game program without destabilizing it (Anchor 0.32.1 + ephemeral-rollups-sdk 0.18)
-- 🔲 **ER evaluation**: Prototype delegation of active match state only if SDK/version compatibility is proven
-- 🔲 **Explorer evidence**: Every competitive demo should link the relevant program transactions
-- 🔲 **Honest boundaries**: Document what is implemented versus designed; do not market planned cryptography as shipped privacy or randomness
-
-### Phase 3: Shareable Challenge Platform
-**Goal**: Turn every match into a playable or watchable acquisition surface
-
-- 🔲 **Challenge Links**: Accept, join, or spectate a match from a shared URL
-- 🔲 **Ambush Replay Cards**: Auto-generated battle summaries and decisive-turn visuals
-- 🔲 **Bounty Board**: Public targets and social pressure around top captains
-- 🔲 **Solana Actions/Blinks Prototype**: Challenge and spectate actions outside the app
-
-### Phase 4: Tournament Platform
-**Goal**: Launch competitive tournament system after the duel loop is proven
-
-- 🔲 **Bracket Management**: Multi-stage elimination
-- 🔲 **Leader Seeding**: Performance-based tournament entry
-- 🔲 **Token Distribution**: Fair, liquidity-backed rewards
-- 🔲 **Reputation System**: Player rankings and history
-- 🔲 **Spectator Mode**: Watch live tournament matches
-
-### Phase 5: Scale & Monetize
-**Goal**: Sustainable growth and revenue
-
-- 🔲 **Seasonal Championships**: Quarterly mega-tournaments
-- 🔲 **Sponsorships**: Brand partnerships for prize pools
-- 🔲 **Creator Tools**: Streaming, content creation, coaching
-- 🔲 **Mobile App**: Cross-platform accessibility
-- 🔲 **Advanced Privacy**: ZK-proof integration for session key ↔ main wallet reward claiming
-
-## Competitive Advantages
-
-### 1. Technology Stack
-- **Solana**: Fast finality and low fees
-- **Anchor Framework**: Type-safe, auditable contracts
-- **Helius**: Enhanced RPC, real-time monitoring
-- **Session Keys**: Lower-friction delegated identity, no cross-chain dependency
-- **Next.js**: Modern, performant frontend
-
-### 2. Game Design
-- **Proven Mechanics**: Based on classic Pirate Game
-- **Skill Depth**: Multiple layers of mastery
-- **Economic Design Goal**: Entry fees, backing policy, and rewards must be explicit and sustainable
-- **Social Dynamics**: Tournaments create community
-
-### 3. Go-to-Market
-- **Privacy Narrative**: Distinctive privacy-oriented tactical game design
-- **Tournament Model**: Inspired by proven competitive formats such as poker and esports
-- **Viral Mechanics**: Leaderboards, achievements, social sharing
-- **Creator Friendly**: Built for streamers and content creators
+See the [integration plan](../plans/living-treasure-sea.md), [architecture](ARCHITECTURE.md), [MagicBlock evidence](MAGICBLOCK_INTEGRATION.md) and [development workflow](DEVELOPMENT.md).
 
 ## Economic Model
 
@@ -193,7 +86,7 @@ The older dated targets in this document were planning assumptions, not verified
 
 ### Verifiable-infrastructure validation
 
-- VRF requests carry working explorer proof; the devnet oracle callback is still pending — demos use `debug_settle_weather` (dev-only) until the oracle answers
+- Require a matching authenticated callback and a single recorded economic effect before claiming verified weather. A request or manual debug settlement is insufficient.
 - No claims of implemented ER without corresponding transaction evidence
 - Clear separation of devnet test stakes from any future real-value tournament design
 
@@ -242,9 +135,3 @@ The older dated targets in this document were planning assumptions, not verified
 - Avoid infinite token minting as a design constraint
 - Prefer revenue from explicit fees rather than opaque token emissions
 - Liquidity/backing policy must be designed to reduce collapse risk
-
----
-
-**PIR8 is building a competitive Web3 game that treats information, identity, and verifiable outcomes as first-order design constraints.**
-
-🏴‍☠️ **Join the crew.**

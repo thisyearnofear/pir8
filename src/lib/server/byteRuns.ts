@@ -198,10 +198,17 @@ function runByteAction(
     }
     case "claim": {
       if (!params.shipId) return { ok: false, message: "claim requires shipId.", changed: false };
+      const claimer = gs.players
+        .flatMap((p: any) => p.ships ?? [])
+        .find((s: any) => s.id === params.shipId);
+      if (!claimer) return { ok: false, message: "shipId not found.", changed: false };
       result = PirateGameManager.processTurnAction(gs, {
         ...base,
         type: "claim_territory",
-        data: { shipId: params.shipId },
+        data: {
+          shipId: params.shipId,
+          toCoordinate: PirateGameManager.coordinateToString(claimer.position),
+        },
       });
       break;
     }
@@ -361,7 +368,7 @@ export function toByteState(run: ByteRun, error?: string): ByteStateJson {
       move: yourTurn && yourShips.length > 0,
       attack: yourTurn && attackTargets.length > 0,
       claim: yourTurn && yourShips.length > 0,
-      collect: yourTurn,
+      collect: yourTurn && gs.rulesVersion !== 2,
       build: yourTurn && (human?.resources?.gold || 0) >= 500,
     },
     attackTargets: attackTargets.slice(0, 24),

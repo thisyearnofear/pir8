@@ -12,9 +12,16 @@ import { coordinateToString, stringToCoordinate, analyzeGameState, calculateDist
 import { ResourceEngine } from "./resources";
 import { MapEngine } from "./map";
 import { GameBalance } from "../gameBalance";
+import { canIntercept } from "./weather";
 
 export interface AIOption {
-  type: "claim_territory" | "attack" | "move_ship" | "build_ship" | "pass";
+  type:
+    | "claim_territory"
+    | "attack"
+    | "move_ship"
+    | "build_ship"
+    | "intercept_route"
+    | "pass";
   target?: string;
   shipId?: string;
   score: number;
@@ -134,6 +141,11 @@ export class AIEngine {
       optionsConsidered.push(buildResult);
     }
 
+    const interceptResult = this.evaluateIntercept(gameState, aiPlayer);
+    if (interceptResult) {
+      optionsConsidered.push(interceptResult);
+    }
+
     let chosenOption: AIOption | null = null;
     let chosenAction: GameAction | null = null;
 
@@ -234,9 +246,55 @@ export class AIEngine {
         return gameAnalysis.isWinning
           ? difficulty.buildChance * 0.8
           : difficulty.buildChance;
+      case "intercept_route":
+        // Opportunistic, not doctrinal: an AI frigate only sometimes spends
+        // its order cutting a route it can see.
+        return 0.3;
       default:
         return 0.5;
     }
+  }
+
+  /**
+   * Rules-v2 interception: a living frigate may cut the first enemy-owned
+   * route (port or wreck) it can actually see — natural vision range 1 —
+   * with `canIntercept` confirming the order is legal this round. No hidden
+   * positions are consulted; the order itself is public.
+   */
+  private static evaluateIntercept(
+    gameState: GameState,
+    aiPlayer: Player,
+  ): AIOption | null {
+    if (gameState.rulesVersion !== 2) return null;
+    const frigate = aiPlayer.ships.find(
+      (s) => s.type === "frigate" && s.health > 0,
+    );
+    if (!frigate) return null;
+
+    const size = gameState.gameMap.size;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const x = frigate.position.x + dx;
+        const y = frigate.position.y + dy;
+        if (x < 0 || y < 0 || x >= size || y >= size) continue;
+        const cell = gameState.gameMap.cells[x]?.[y];
+        if (!cell) continue;
+        if (cell.type !== "port" && cell.type !== "treasure") continue;
+        if (!cell.owner || cell.owner === aiPlayer.publicKey) continue;
+        if (!canIntercept(gameState, aiPlayer, frigate.id, cell.coordinate)) {
+          continue;
+        }
+        return {
+          type: "intercept_route",
+          shipId: frigate.id,
+          target: cell.coordinate,
+          score: 45,
+          reason: `Cut the ${cell.type} route at ${cell.coordinate}`,
+          details: { shipId: frigate.id, toCoordinate: cell.coordinate },
+        };
+      }
+    }
+    return null;
   }
 
   private static optionToAction(

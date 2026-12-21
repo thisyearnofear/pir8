@@ -3,11 +3,11 @@ use crate::errors::GameError;
 use crate::events::*;
 use crate::state::game::{GameStatus, PirateGame};
 use crate::state::map::{
-    get_territory_resources, is_coordinate_scanned, mark_coordinate_scanned, TerritoryCellType,
+    is_coordinate_scanned, mark_coordinate_scanned, TerritoryCellType,
 };
 use crate::state::player::{
     calculate_speed_bonus, get_ship_costs, get_ship_stats, update_average_decision_time,
-    AgentRegistry, ShipType,
+    AgentRegistry, Resources, ShipType,
 };
 use anchor_lang::prelude::*;
 
@@ -615,6 +615,7 @@ pub fn claim_territory(ctx: Context<MakeMove>, ship_id: String) -> Result<()> {
     }
 
     let (x, y) = ship_pos.ok_or(GameError::ShipNotFound)?;
+    let voyage = game.is_voyage();
 
     // Get territory cell
     let index = (x as usize * MAP_SIZE) + y as usize;
@@ -633,8 +634,24 @@ pub fn claim_territory(ctx: Context<MakeMove>, ship_id: String) -> Result<()> {
         }
     }
 
-    // Claim territory
+    // A Voyage captain cannot re-claim what they already hold — the TS
+    // engine rejects the same action as a wasted order.
+    if voyage {
+        require!(cell.owner != Some(player_pubkey), GameError::InvalidCoordinate);
+    }
+
+    // Transfer: drop the coord from the former owner's index so their
+    // score/display list does not go stale. Map ownership is the truth.
+    let former_owner = cell.owner;
     cell.owner = Some(player_pubkey);
+    if let Some(former) = former_owner {
+        if former != player_pubkey {
+            if let Some(prev) = game.get_player_mut(&former) {
+                let coord = format!("{},{}", x, y);
+                prev.controlled_territories.retain(|c| c != &coord);
+            }
+        }
+    }
 
     // Add to player's controlled territories
     let coord = format!("{},{}", x, y);
@@ -666,6 +683,10 @@ pub fn collect_resources(ctx: Context<MakeMove>) -> Result<()> {
     // Validate game state
     require!(game.status == GameStatus::Active, GameError::GameNotActive);
 
+    // Voyage income settles automatically at the round wrap — there is no
+    // manual collection to replay.
+    require!(game.manual_collect_allowed(), GameError::AutomaticIncome);
+
     // Validate it's the player's turn
     let current_player = game.get_current_player().ok_or(GameError::NotPlayerTurn)?;
     require!(
@@ -673,33 +694,13 @@ pub fn collect_resources(ctx: Context<MakeMove>) -> Result<()> {
         GameError::NotPlayerTurn
     );
 
-    // Calculate resources from controlled territories (immutable borrow)
-    let mut total_gold = 0u32;
-    let mut total_crew = 0u32;
-    let mut total_supplies = 0u32;
-
-    // Clone territory list to avoid borrow issues
-    let controlled_territories: Vec<String> = {
-        let player = game
-            .players
-            .iter()
-            .find(|p| p.pubkey == player_pubkey)
-            .ok_or(GameError::NotPlayerTurn)?;
-        player.controlled_territories.clone()
-    };
-
-    for coord_str in controlled_territories.iter() {
-        // Parse coordinate string "x,y"
-        let parts: Vec<&str> = coord_str.split(',').collect();
-        if parts.len() == 2 {
-            if let (Ok(x), Ok(y)) = (parts[0].parse::<u8>(), parts[1].parse::<u8>()) {
-                let resources = get_territory_resources(x, y, &game.territory_map);
-                total_gold += resources.gold;
-                total_crew += resources.crew;
-                total_supplies += resources.supplies;
-            }
-        }
-    }
+    // Sum yields from cells actually owned on the map (weather-adjusted for ports)
+    let Resources {
+        gold: total_gold,
+        crew: total_crew,
+        supplies: total_supplies,
+        ..
+    } = game.territory_income(player_pubkey);
 
     // Now get mutable reference and add resources
     let player = game
@@ -721,6 +722,22 @@ pub fn collect_resources(ctx: Context<MakeMove>) -> Result<()> {
     // Advance turn
     game.advance_turn();
 
+    Ok(())
+}
+
+/// Voyage only: publicly order a frigate to intercept one route cell this
+/// round. Validation (mode, turn, live frigate, range, target, one order
+/// per round) lives in `PirateGame::order_intercept` so it matches the
+/// TypeScript engine. Ordering consumes the captain's normal action.
+pub fn intercept_route(
+    ctx: Context<MakeMove>,
+    ship_id: String,
+    x: u8,
+    y: u8,
+) -> Result<()> {
+    let game = &mut ctx.accounts.game;
+    game.order_intercept(ctx.accounts.player.key(), &ship_id, x, y)?;
+    game.advance_turn();
     Ok(())
 }
 

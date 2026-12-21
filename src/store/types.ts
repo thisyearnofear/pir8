@@ -67,6 +67,13 @@ export interface OnChainSlice {
     wallet: any,
   ) => Promise<boolean>;
   collectResources: (gameId: number, wallet: any) => Promise<boolean>;
+  /** Voyage only: public order for a frigate to intercept a route cell. */
+  interceptRoute: (
+    gameId: number,
+    shipId: string,
+    coordinate: string,
+    wallet: any,
+  ) => Promise<boolean>;
   buildShip: (
     gameId: number,
     shipType: string,
@@ -75,7 +82,10 @@ export interface OnChainSlice {
     wallet: any,
   ) => Promise<boolean>;
   endTurn: (gameId: number, wallet: any) => Promise<void>;
-  requestWeather: (gameId: number, wallet: any) => Promise<number | null>;
+  requestWeather: (
+    gameId: number,
+    wallet: any,
+  ) => Promise<{ signature: string; seed: number } | null>;
   fetchWeatherState: (
     gameId: number,
     wallet: any,
@@ -97,9 +107,11 @@ export interface PracticeSlice {
     humanPlayer: Player,
     difficulty?: "novice" | "pirate" | "captain" | "admiral",
   ) => boolean;
+  startBlackwater: (day?: string) => boolean;
   makePracticeMove: (shipId: string, toX: number, toY: number) => boolean;
   makePracticeAttack: (shipId: string, targetShipId: string) => boolean;
   makePracticeClaim: (shipId: string) => boolean;
+  makePracticeIntercept: (shipId: string, coordinate: string) => boolean;
   processAITurn: () => void;
   exitPracticeMode: () => void;
 

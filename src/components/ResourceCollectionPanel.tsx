@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { GameState, Player, Resources } from '../types/game';
-import { TERRITORY_RESOURCE_GENERATION } from '../types/game';
+import { territoryIncome } from '../lib/engine/weather';
 import { Icon, type IconName } from './ui/Icon';
 
 interface ResourceCollectionPanelProps {
@@ -33,35 +33,20 @@ export default function ResourceCollectionPanel({
         return null;
     }
 
-    // Calculate potential income from controlled territories
-    const calculatePotentialIncome = (): Partial<Resources> => {
-        const income: Partial<Resources> = { gold: 0, crew: 0, cannons: 0, supplies: 0 };
-
-        for (const coordStr of currentPlayer.controlledTerritories) {
-            const coords = coordStr.split(',');
-            if (coords.length !== 2 || !coords[0] || !coords[1]) continue;
-
-            const x = parseInt(coords[0]);
-            const y = parseInt(coords[1]);
-
-            if (isNaN(x) || isNaN(y)) continue;
-
-            const territory = gameState.gameMap.cells[x]?.[y];
-
-            if (territory && territory.owner === currentPlayer.publicKey) {
-                const generation = TERRITORY_RESOURCE_GENERATION[territory.type];
-                if (generation) {
-                    Object.entries(generation).forEach(([resource, amount]) => {
-                        if (typeof amount === 'number' && resource in income) {
-                            const resourceKey = resource as keyof Resources;
-                            income[resourceKey] = (income[resourceKey] || 0) + amount;
-                        }
-                    });
-                }
-            }
-        }
-
-        return income;
+    // Income from cells actually owned on the map, weather-adjusted for ports.
+    // The same result drives the territory count so the display can't drift
+    // from what would actually be collected.
+    const income = territoryIncome(
+        gameState.gameMap,
+        currentPlayer.publicKey,
+        // Manual collection is legacy-rules only: ports pay the flat 5.
+        null,
+    );
+    const potentialIncome: Partial<Resources> = {
+        gold: income.gold,
+        crew: income.crew,
+        cannons: 0,
+        supplies: income.supplies,
     };
 
     const handleCollect = async () => {
@@ -80,9 +65,8 @@ export default function ResourceCollectionPanel({
         }
     };
 
-    const potentialIncome = calculatePotentialIncome();
     const hasIncome = Object.values(potentialIncome).some(amount => amount && amount > 0);
-    const territoryCount = currentPlayer.controlledTerritories.length;
+    const territoryCount = income.territories;
 
     return (
         <div className="rounded-[var(--p8-radius)] border border-[var(--p8-brass-line)] bg-[var(--p8-deep)] p-4 shadow-[var(--p8-shadow-instrument)]">
@@ -171,7 +155,7 @@ export default function ResourceCollectionPanel({
 
                     {!isMyTurn && (
                         <p className="mt-2 text-center text-xs text-[var(--p8-vellum-mute)]">
-                            Resources are collected automatically at turn end
+                            Collection is an explicit action on your turn
                         </p>
                     )}
                 </>

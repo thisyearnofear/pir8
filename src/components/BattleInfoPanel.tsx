@@ -11,32 +11,30 @@
  */
 
 import { GameState, WeatherEffect } from '../types/game';
+import { portGold } from '../lib/engine/weather';
 import { Icon, type IconName } from './ui/Icon';
 
 interface BattleInfoPanelProps {
   gameState: GameState | null;
+  isPracticeMode?: boolean;
 }
 
-const WEATHER_DISPLAY: Record<string, { icon: IconName; label: string; description: string }> = {
+const WEATHER_DISPLAY: Record<string, { icon: IconName; label: string }> = {
   calm: {
     icon: 'calm',
     label: 'Calm seas',
-    description: 'Perfect for resource gathering',
   },
   trade_winds: {
     icon: 'trade-winds',
     label: 'Trade winds',
-    description: 'Swift sailing conditions',
   },
   storm: {
     icon: 'storm',
     label: 'Storm',
-    description: 'Treacherous waters ahead',
   },
   fog: {
     icon: 'fog',
     label: 'Fog',
-    description: 'Visibility severely limited',
   },
 };
 
@@ -70,7 +68,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-export default function BattleInfoPanel({ gameState }: BattleInfoPanelProps) {
+export default function BattleInfoPanel({ gameState, isPracticeMode = false }: BattleInfoPanelProps) {
   if (!gameState) {
     return (
       <div className="p8-instrument" style={{ padding: 'var(--p8-space-2)' }}>
@@ -137,9 +135,10 @@ export default function BattleInfoPanel({ gameState }: BattleInfoPanelProps) {
             className="p8-text-dim"
             style={{ fontSize: 'var(--p8-fs-xs)', fontFamily: 'var(--p8-font-ui)', lineHeight: 1.4, marginBottom: 'var(--p8-space-1)' }}
           >
-            {weatherDisplay.description}
+            Ports yield {portGold(isPracticeMode || gameState.rulesVersion === 2 ? weather : null)} gold{' '}
+            {isPracticeMode || gameState.rulesVersion === 2 ? 'per round' : 'per collection'}
           </p>
-          <Row label="Turns remaining">{weather.duration}</Row>
+          <Row label="Rounds remaining">{weather.duration}</Row>
         </div>
       )}
 

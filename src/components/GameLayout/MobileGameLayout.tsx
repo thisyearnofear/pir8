@@ -10,18 +10,21 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import PirateMap from '../PirateMap';
 import AIReasoningPanel from '../AIReasoningPanel';
 import TerritoryBonusPanel from '../TerritoryBonusPanel';
 import GameEventLog from '../GameEventLog';
 import ShipActionModal from '../ShipActionModal';
 import InstrumentStrip from '../hud/InstrumentStrip';
+import VoyageLedger from '../hud/VoyageLedger';
 import ActionRail from '../hud/ActionRail';
 import MenuDrawer from '../hud/MenuDrawer';
 import { useMobileOptimized } from '@/hooks/useMobileOptimized';
 import { Haptic } from '@/utils/haptics';
 import { GameState, Ship, Player } from '@/types/game';
+import { portGold } from '@/lib/engine/weather';
+import { blackwaterRoutes, BLACKWATER_TIDE } from '@/lib/blackwater';
 
 interface MobileGameLayoutProps {
   // Game state
@@ -70,6 +73,9 @@ interface MobileGameLayoutProps {
   onPracticeMode: () => void;
   onOpenLeaderboard: () => void;
   onOpenReferral: () => void;
+
+  /** Compact practice controls rendered inside the Voyage ledger. */
+  practiceTools?: ReactNode;
 }
 
 export function MobileGameLayout({
@@ -102,19 +108,42 @@ export function MobileGameLayout({
   onPracticeMode,
   onOpenLeaderboard: _onOpenLeaderboard,
   onOpenReferral: _onOpenReferral,
+  practiceTools,
 }: MobileGameLayoutProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'stats' | 'actions' | 'build' | 'ai'>('stats');
+  // Route preview: the destination tapped on the chart but not yet sailed.
+  const [routePreview, setRoutePreview] = useState<string | null>(null);
+  useEffect(() => {
+    setRoutePreview(null);
+  }, [gameState.gameId, gameState.turnNumber, selectedShipId, currentPlayerPK]);
   const { classes } = useMobileOptimized();
-  
-  const allShips = gameState.players 
+
+  const isVoyage = gameState.rulesVersion === 2;
+  const isScenario = !!gameState.scenario;
+  const routeOptions = useMemo(
+    () =>
+      isVoyage && isMyTurn && !isSpectator && !selectedShipId
+        ? blackwaterRoutes(gameState)
+        : [],
+    [isVoyage, isMyTurn, isSpectator, selectedShipId, gameState],
+  );
+
+  const allShips = gameState.players
     ? gameState.players.flatMap((p) => p.ships || []).filter((s) => s.health > 0)
     : [];
     
   const selectedShip = selectedShipId ? allShips.find(s => s.id === selectedShipId) : null;
   
   return (
-    <div className={`h-screen flex flex-col bg-[var(--p8-ink)] overflow-hidden ${classes.container}`}>
+    <div
+      className={
+        isVoyage
+          ? `voyage-table ${classes.container}`
+          : `h-dvh flex flex-col bg-[var(--p8-ink)] overflow-hidden ${classes.container}`
+      }
+      data-scenario={isScenario || undefined}
+    >
       {/* Ship Action Modal */}
       {shipActionModalShip && (
         <ShipActionModal
@@ -122,13 +151,31 @@ export function MobileGameLayout({
           isOpen={true}
           onClose={onCloseShipActionModal}
           onAction={(action) => onShipAction(shipActionModalShip.id, action)}
+          canCollect={gameState.rulesVersion !== 2}
         />
       )}
 
-      {/* ===== INSTRUMENT STRIP =====
-          The same brass rail as the desktop table, restowed for a narrow
-          cabin — density changes inside the strip, the instrument does not
-          fork (DESIGN.md §9). */}
+      {/* ===== HELM =====
+          v2: the ledger is the whole header. Legacy keeps the instrument
+          rail; the scenario orders console replaces the action rail. */}
+      {isVoyage && (
+        <VoyageLedger
+          gameState={gameState}
+          currentPlayer={currentPlayer}
+          isMyTurn={isMyTurn}
+          isPracticeMode={isPracticeMode}
+          isSpectator={isSpectator}
+          scannedCoordinates={scannedCoordinates}
+          selectedShipId={selectedShipId}
+          practiceTools={practiceTools}
+          preview={routePreview}
+          onPreview={setRoutePreview}
+          onOpenMenu={() => setMenuOpen(true)}
+          routeOptions={routeOptions}
+        />
+      )}
+
+      {!isVoyage && (
       <div className="relative z-40">
         <InstrumentStrip
           isMyTurn={isMyTurn}
@@ -139,6 +186,8 @@ export function MobileGameLayout({
           weather={gameState.globalWeather}
           resources={currentPlayer?.resources ?? null}
           isPracticeMode={isPracticeMode}
+          rulesVersion={gameState.rulesVersion}
+          scenario={!!gameState.scenario}
           isSpectator={isSpectator}
           menuOpen={menuOpen}
           onToggleMenu={() => {
@@ -147,9 +196,17 @@ export function MobileGameLayout({
           }}
         />
       </div>
+      )}
 
       {/* ===== MAIN MAP AREA ===== */}
-      <div className="flex-1 flex items-center justify-center relative bg-slate-950 overflow-hidden">
+      <div
+        className={
+          isVoyage
+            ? "voyage-water"
+            : "flex-1 min-h-0 min-w-0 flex items-center justify-center relative bg-slate-950 overflow-hidden"
+        }
+        style={isVoyage ? undefined : { containerType: 'size' }}
+      >
         <PirateMap
           gameMap={gameState.gameMap}
           ships={allShips}
@@ -161,6 +218,22 @@ export function MobileGameLayout({
           currentPlayerPK={currentPlayerPK}
           scannedCoordinates={scannedCoordinates}
           turnNumber={gameState.turnNumber}
+          weather={gameState.globalWeather}
+          lastEvent={gameState.eventLog[gameState.eventLog.length - 1]}
+          portRate={portGold(
+            isPracticeMode || gameState.rulesVersion === 2 ? gameState.globalWeather : null,
+          )}
+          voyage={isVoyage}
+          blackwater={isScenario && isPracticeMode && !isSpectator}
+          receipt={
+            isScenario && isPracticeMode && !isSpectator
+              ? gameState.lastIncome?.[BLACKWATER_TIDE]
+              : undefined
+          }
+          routeOptions={routeOptions}
+          routePreview={routePreview}
+          onPreview={setRoutePreview}
+          fitTable
         />
 
         {/* AI Reasoning Panel (Slide-out) */}
@@ -172,19 +245,19 @@ export function MobileGameLayout({
         />
 
         {/* Floating Components - Left */}
-        {currentPlayer && (
+        {!isVoyage && currentPlayer && !gameState.scenario && (
           <div className="absolute top-2 left-2 z-30 flex flex-col gap-2 max-w-[140px]">
             <GameEventLog events={gameState.eventLog} maxVisible={3} isCompact={true} />
           </div>
         )}
 
         {/* Territory Bonus - Right */}
-        {currentPlayer && (
+        {!isVoyage && currentPlayer && !gameState.scenario && (
           <div className="absolute top-2 right-2 z-30">
-            <TerritoryBonusPanel 
-              player={currentPlayer} 
-              gameState={gameState} 
-              isCompact={true} 
+            <TerritoryBonusPanel
+              player={currentPlayer}
+              gameState={gameState}
+              isCompact={true}
             />
           </div>
         )}
@@ -193,6 +266,7 @@ export function MobileGameLayout({
       {/* ===== ACTION RAIL =====
           The same rail as the desktop table — plaque, stowed disposition,
           single End Turn lever. No fork (DESIGN.md §9). */}
+      {!isScenario && (
       <div className="relative z-40">
         <ActionRail
           isSpectator={isSpectator}
@@ -212,6 +286,7 @@ export function MobileGameLayout({
           }}
         />
       </div>
+      )}
 
       {/* ===== CAPTAIN'S LEDGER =====
           The same drawer as the desktop table — bottom sheet here, starboard

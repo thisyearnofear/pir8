@@ -55,12 +55,18 @@ export const chartFragment = /* glsl */ `
 
   uniform sampler2D uTerrain;
   uniform vec2  uGrid;
-  uniform float uUvScale;    // >1 shrinks the playable area inside the sheet
+  uniform vec2  uUvScale;    // >1 shrinks the playable area inside the sheet
   uniform float uUnroll;     // 03 UNROLL: 0 = rolled shut, 1 = fully laid out
   uniform float uTime;
   uniform vec2  uLamp;       // lamp position in cell space
   uniform float uLampPower;
   uniform vec2  uSelected;   // selected cell in cell space, or (-9,-9)
+  uniform float uStorm;      // 0..1 — settled storm intensity on the board
+  uniform float uFront;      // 0..1 — storm-front sweep progress (14 STORM-FRONT)
+  uniform float uFog;        // 0..1 — active fog weather on the board
+  uniform bool  uOpenSea;    // canvas stretches past the board: open water, no sheet
+  uniform float uCloseup;    // 1 during a broadside closeup: grid & ticks fade out
+  uniform float uBand;       // weather transition: travelling shadow band x in cells (off <0)
 
   uniform vec3 uInk;
   uniform vec3 uVellum;
@@ -85,7 +91,7 @@ export const chartFragment = /* glsl */ `
   // Cell type ids, matching TerritoryCellType order on the CPU side.
   // 0 water, 1 island, 2 port, 3 treasure, 4 storm, 5 reef, 6 whirlpool
   vec3 terrainColor(float t) {
-    if (t < 0.5) return uInk;
+    if (t < 0.5) return mix(uInk, uSignal, 0.10);
     if (t < 1.5) return mix(uInk, uVellum, 0.50);
     if (t < 2.5) return mix(uInk, uBrass, 0.62);
     if (t < 3.5) return mix(uInk, uLampCol, 0.42);
@@ -99,24 +105,112 @@ export const chartFragment = /* glsl */ `
     vec2 uvc = (vUv - 0.5) * uUvScale + 0.5;
 
     // 03 UNROLL: the chart lays itself left to right behind a soft roll edge.
-    if (uvc.x > uUnroll) discard;
-    float rollEdge = smoothstep(uUnroll - 0.035, uUnroll, uvc.x);
+    if (uUnroll < 1.0 && uvc.x > uUnroll) discard;
+    float rollEdge = uUnroll < 1.0 ? smoothstep(uUnroll - 0.035, uUnroll, uvc.x) : 0.0;
 
-    vec4 data = texture2D(uTerrain, uvc);
+    // Inside the playable square the data texture drives terrain; beyond it
+    // the open sea just samples "current intel water" — no frame, no shading.
+    float edge = min(min(uvc.x, 1.0 - uvc.x), min(uvc.y, 1.0 - uvc.y));
+    bool insideBoard = edge >= 0.0;
+    vec4 data = insideBoard ? texture2D(uTerrain, uvc) : vec4(0.0625, 0.0, 1.0, 1.0);
     float type  = floor(data.r * 16.0 + 0.5) - 1.0;
     float owner = floor(data.g * 8.0 + 0.5);
     float intel = data.b;
 
     vec2 p = uvc * uGrid;
 
-    // ---- ink wash: two octaves of drifting noise, slow enough to read as water
-    float n1 = p8Fbm(p * 1.6 + vec2(uTime * 0.030, uTime * 0.021));
-    float n2 = p8Fbm(p * 3.4 - vec2(uTime * 0.050, uTime * 0.040));
+    // ---- ink wash: two octaves of drifting noise. On the open sea the
+    // octaves stretch into long painterly swell/glint bands instead of the
+    // tight cloudy noise that reads as paper grain on the small sheet.
+    vec2 swell = vec2(p.x * 0.56, p.y * 1.65);
+    float n1 = p8Fbm((uOpenSea ? swell : p * 1.6) + vec2(uTime * 0.030, uTime * 0.021));
+    float n2 = p8Fbm((uOpenSea ? vec2(p.x * 1.55, p.y * 5.0) : p * 3.4) - vec2(uTime * 0.050, uTime * 0.040));
     float wash = n1 * 0.65 + n2 * 0.35;
 
-    vec3 col = terrainColor(type);
-    col += (wash - 0.5) * 0.075 * uVellum;
-    float waterMask = step(type, 0.5);
+    // Sunlit water is the base: surveyed land and harbors blend into it as
+    // continuous terrain (rounded by distance from the cell centre), not
+    // tinted squares. On the open sea the terrain tint fades to a whisper —
+    // the sculpted miniatures and the shoal rims carry the reading instead.
+    vec3 sea = mix(vec3(0.035, 0.245, 0.285), vec3(0.12, 0.51, 0.49), smoothstep(0.16, 0.84, wash));
+    if (uOpenSea) {
+      // A calm lagoon centred top-left (the sun quarter), falling off to
+      // deeper blue at the margins, with sun-glint bands on the swell.
+      float bay = 1.0 - smoothstep(0.15, 1.15, length(uvc - vec2(0.38, 0.62)) + (wash - 0.5) * 0.18);
+      sea = mix(vec3(0.012, 0.108, 0.185), vec3(0.035, 0.385, 0.38), bay) * (0.86 + 0.29 * wash);
+      sea += vec3(0.115, 0.165, 0.14) * smoothstep(0.694, 0.8, n2);
+      // One low-frequency swell field, shared with the hull heel/heave on the
+      // CPU side — same world coordinates (board-centred, sea-plane z).
+      vec2 atSea = vec2(p.x - uGrid.x * 0.5, uGrid.y * 0.5 - p.y);
+      float sw = sin(atSea.x * 0.55 + uTime * 0.8) * 0.6 + sin(atSea.y * 0.42 - uTime * 0.62) * 0.4;
+      sea *= 1.0 + sw * 0.045 + uStorm * sw * 0.08;
+    }
+    vec3 col = mix(sea, terrainColor(type), step(0.5, type) * (1.0 - smoothstep(0.13, 0.38, length(fract(p) - 0.5))) * (uOpenSea ? 0.26 : 1.0));
+    float waterMask = uOpenSea ? 1.0 : step(type, 0.5);
+
+    // ---- weather, on open water only. Reuses the same noise octaves — no
+    // new passes. Storm: deeper verdigris sea + fine diagonal whitecaps.
+    // Fog: pale banks rolling over the surface.
+    //
+    // 14 STORM-FRONT: a ragged cloud-shadow wall travels top-left → bottom
+    // -right once per confirmed storm. swept darkens only water already
+    // crossed while the wall itself carries cloud shadow, spindrift and
+    // rain; once the front passes, wet settles back to plain uStorm.
+    float frontAxis = uvc.x + 0.32 * (0.5 - uvc.y);
+    float frontX = 1.8 * uFront - 0.4;
+    float ragged = (n1 - 0.5) * 0.28 + (n2 - 0.5) * 0.09;
+    float offset = frontX - frontAxis + ragged;
+    float pass = smoothstep(0.0, 0.14, uFront) * (1.0 - smoothstep(0.86, 1.0, uFront));
+    float swept = smoothstep(-0.085, 0.085, offset);
+    float wet = uOpenSea ? mix(uStorm, swept, pass) : uStorm;
+    float wall = pass * (1.0 - smoothstep(0.018, 0.19, abs(offset)));
+
+    if (wet > 0.001 || wall > 0.0) {
+      col = mix(col, mix(uInk, uSignal, 0.38), wet * 0.45 * waterMask);
+      float cap = smoothstep(
+        0.78,
+        0.94,
+        p8Noise(p * 7.0 + n2 * 3.0 + vec2(uTime * 0.55, -uTime * 0.38))
+      );
+      col += cap * uVellum * 0.045 * wet * waterMask;
+      if (uOpenSea) {
+        // Settled storm sea cools to a deep readable indigo — never black —
+        // and the sun's glint dims with it.
+        col = mix(col, col * vec3(0.45, 0.52, 0.80) + vec3(0.002, 0.007, 0.04), wet * 0.92);
+        // The crossing wall: a broken cloud-bank shadow ragged with the sea
+        // noise, laced with pale windblown spindrift bands.
+        col *= 1.0 - wall * (0.38 + 0.25 * n1);
+        // Spindrift only exists while the wall is actually crossing.
+        if (pass > 0.0) {
+          vec2 sprayUv = vec2(p.x * 3.3, (p.y + 0.17 * p.x) * 12.0);
+          float drift = p8Noise(sprayUv + vec2(-uTime * 2.1, uTime * 1.4) + (n2 - 0.5) * 1.8);
+          float spray = smoothstep(0.62, 0.91, drift) * smoothstep(0.28, 0.68, n1);
+          col += vec3(0.56, 0.79, 0.85) * wall * (0.025 + 0.33 * spray);
+        }
+        // Whitecaps curling in the wind direction in the front's lee.
+        float leeCaps = smoothstep(
+          0.72, 0.94,
+          p8Noise(vec2(p.x * 2.8, (p.y + 0.17 * p.x) * 8.0) + vec2(-uTime * 0.7, uTime * 0.3) + n2)
+        );
+        col += leeCaps * uVellum * 0.05 * wet * swept * (1.0 - wall);
+        // Sparse bright diagonal rain streaks, only while the front moves.
+        if (pass > 0.0) {
+          vec2 rainPos = vec2(p.x + 0.40 * p.y, p.y) * vec2(8.0, 2.6);
+          rainPos.y += uTime * 7.0;
+          vec2 rid = floor(rainPos);
+          vec2 f = fract(rainPos);
+          float seedRain = p8Hash(rid);
+          float rain = step(0.76, seedRain)
+            * (1.0 - smoothstep(0.0, 0.105, abs(f.x - (0.15 + 0.70 * seedRain))))
+            * smoothstep(0.0, 0.20, f.y)
+            * (1.0 - smoothstep(0.20, 0.90, f.y));
+          col += vec3(0.42, 0.61, 0.75) * rain * wet * pass;
+        }
+      }
+    }
+    if (uFog > 0.001) {
+      float bank = smoothstep(0.42, 0.78, wash);
+      col = mix(col, uVellum * 0.82, bank * 0.34 * uFog * waterMask);
+    }
 
     vec2 cellUv = fract(p);
     vec2 cellId = floor(p);
@@ -129,7 +223,21 @@ export const chartFragment = /* glsl */ `
       1.0,
       abs(sin((n1 * 4.2 + p.x * 0.17 + p.y * 0.11) * 3.14159265))
     );
-    col += contour * uVellum * 0.035 * waterMask;
+    col += contour * uVellum * 0.012 * waterMask;
+
+    // ---- surveyed landmasses on the open sea grow a painted shoal: aqua
+    // shelf, broken ochre sand and a drifting white tide line, fading out by
+    // the half-cell radius so no square edge is ever implied.
+    if (uOpenSea && type > 0.5 && type < 2.5 && intel > 0.75) {
+      float shore = length(q)
+        + 0.05 * sin(3.0 * atan(q.y, q.x) + seed * 6.28)
+        + 0.028 * sin(5.0 * atan(q.y, q.x) - seed * 5.0);
+      float shoal = 1.0 - smoothstep(0.22, 0.49, shore);
+      col = mix(col, vec3(0.15, 0.65, 0.54), shoal * 0.82);
+      col = mix(col, vec3(0.93, 0.9, 0.62), 1.0 - smoothstep(0.28, 0.32, shore));
+      col += vec3(0.48) * (0.35 + 0.65 * n2)
+        * (1.0 - smoothstep(0.008, 0.036, abs(shore - 0.36 - 0.018 * sin(uTime * 1.6 + seed * 5.0))));
+    }
 
     // ---- hand-drawn chart symbology. Terrain is shape as well as colour, so
     // the board stays readable for colour-blind players and under fog edges.
@@ -146,8 +254,9 @@ export const chartFragment = /* glsl */ `
       col = mix(col, uVellum, shoreline * 0.38);
     }
 
-    if (type > 1.5 && type < 2.5) {
-      // Port: anchor/harbour mark in brass ink.
+    if (!uOpenSea && type > 1.5 && type < 2.5) {
+      // Port: anchor/harbour mark in brass ink. On the open sea the sculpted
+      // quay and buildings carry the port; the ink stays away.
       float ring = 1.0 - smoothstep(0.010, 0.020, abs(length(q) - 0.18));
       float stem = p8Line(q, vec2(0.0, -0.16), vec2(0.0, 0.18), 0.012);
       float crossbar = p8Line(q, vec2(-0.12, 0.055), vec2(0.12, 0.055), 0.012);
@@ -195,43 +304,58 @@ export const chartFragment = /* glsl */ `
 
     // ---- lantern glint on open water
     float ridge = pow(smoothstep(0.70, 0.98, n2), 6.0);
-    col += ridge * uLampCol * 0.55 * uLampPower * mix(0.18, 1.0, waterMask);
+    col += ridge * uLampCol * (uOpenSea ? 0.22 : 0.55) * uLampPower * mix(0.18, 1.0, waterMask);
 
-    // ---- brass grid, drawn as hairlines on the cell boundaries
+    // ---- grid. Brass hairlines on the sheet; on the open sea just quiet
+    // ivory seam lines and tiny intersection ticks, inside the board only.
     vec2 toEdge = min(cellUv, 1.0 - cellUv);
     float edgeDist = min(toEdge.x, toEdge.y);
-    float hairline = 1.0 - smoothstep(0.0, 0.022, edgeDist);
-    col = mix(col, uBrass * 1.15, hairline * 0.16);
+    float hairline = (1.0 - smoothstep(0.0, 0.022, edgeDist)) * (1.0 - uCloseup);
+    if (!uOpenSea) {
+      col = mix(col, uBrass * 1.15, hairline * 0.16);
+    } else if (insideBoard) {
+      col = mix(col, uVellum, hairline * 0.055);
+      col = mix(col, uVellum, 0.25 * (1.0 - uCloseup) * (1.0 - smoothstep(0.008, 0.026, length(toEdge))));
+    }
+
+    // ---- weather hand-off: a travelling shadow band crosses the sea, then
+    // the illumination eases. Band position is in cell-space x.
+    if (uBand > -0.5 && uBand < uGrid.x + 0.5) {
+      col *= 1.0 - 0.36 * (1.0 - smoothstep(0.0, 1.8, abs(p.x - uBand)));
+    }
 
     // ---- ownership wash (never the only signal: the DOM adds a text flag)
     if (owner > 0.5) {
       vec3 ownCol = owner < 1.5 ? uSignal : (owner < 2.5 ? uThreat : uBrass);
       float breathe = 0.14 + 0.05 * sin(uTime * 0.9 + p.x * 0.7 + p.y * 0.4);
-      col = mix(col, ownCol, breathe * mix(0.35, 1.0, intel));
+      col = mix(col, ownCol, breathe * mix(0.35, 1.0, intel) * (1.0 - smoothstep(0.30, 0.50, length(q))));
     }
 
     // ---- stale intel is desaturated, not just dimmer
     float stale = step(0.25, intel) * step(intel, 0.75);
     col = mix(col, vec3(dot(col, vec3(0.299, 0.587, 0.114))), stale * 0.45);
 
-    // ---- lantern falloff: light comes from one place, not from everywhere
+    // ---- daylight falloff: gentler than the lantern — the sea is lit, not spotlit
     float lampDist = distance(uvc, uLamp / uGrid);
     float fall = 1.0 - smoothstep(0.10, 1.05, lampDist);
-    col *= mix(0.42, 1.28, fall * uLampPower);
+    col *= mix(0.66, 1.16, fall * uLampPower);
 
     // ---- the selected cell gets a lamp-coloured bloom
     float selDist = distance(p, uSelected);
     col += uLampCol * (1.0 - smoothstep(0.0, 1.15, selDist)) * 0.10;
 
-    // ---- chart edge: torn vellum, darker outside the sheet
-    float edge = min(min(uvc.x, 1.0 - uvc.x), min(uvc.y, 1.0 - uvc.y));
-    float rough = 0.010 + 0.008 * p8Noise(uvc * uGrid * 6.0);
-    float inSheet = smoothstep(0.0, rough, edge);
-    col *= mix(0.22, 1.0, inSheet);
-    col = mix(col, uBrass * 0.50, (1.0 - smoothstep(0.0, 0.005, edge)) * 0.55);
+    // ---- chart edge: a brass band at the sheet line, open water beyond.
+    // On the open sea there is no sheet — the boundary lives in the DOM
+    // corner ticks, not in the water.
+    if (!uOpenSea) {
+      float rough = 0.010 + 0.008 * p8Noise(uvc * uGrid * 6.0);
+      float inSheet = smoothstep(0.0, rough, edge);
+      col = mix(vec3(0.10, 0.36, 0.40), col, inSheet);
+      col = mix(col, uBrass * 0.70, (1.0 - smoothstep(0.0, 0.005, edge)) * 0.55);
+    }
 
     // The roll itself casts a soft shadow just behind the leading edge.
-    col *= mix(0.45, 1.0, rollEdge);
+    col *= mix(1.0, 0.45, rollEdge);
 
     gl_FragColor = vec4(col, 1.0);
 

@@ -101,6 +101,16 @@ pub mod pir8_game {
         instructions::collect_resources(ctx)
     }
 
+    /// Voyage mode: publicly order a frigate to intercept a route cell.
+    pub fn intercept_route(
+        ctx: Context<MakeMove>,
+        ship_id: String,
+        x: u8,
+        y: u8,
+    ) -> Result<()> {
+        instructions::intercept_route(ctx, ship_id, x, y)
+    }
+
     pub fn build_ship(
         ctx: Context<MakeMove>,
         ship_type: ShipType,

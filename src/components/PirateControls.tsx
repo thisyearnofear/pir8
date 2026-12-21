@@ -21,7 +21,6 @@
 
 import { useState } from 'react';
 import { useSafeWallet } from '@/components/SafeWalletProvider';
-import WeatherControl from './WeatherControl';
 import { Ship, GameState, Player, ShipType } from '../types/game';
 import { Icon, type IconName } from './ui/Icon';
 
@@ -488,7 +487,10 @@ export default function PirateControls({
       { action: 'move', icon: 'move', label: 'Move', title: 'Move to an adjacent coordinate' },
       { action: 'attack', icon: 'attack', label: 'Attack', title: 'Attack adjacent enemy ships', threat: true },
       { action: 'claim', icon: 'claim', label: 'Claim', title: 'Claim current territory' },
-      { action: 'collect', icon: 'collect', label: 'Collect', title: 'Collect resources from controlled territory' },
+      // v2 rules settle income automatically at the round wrap — no manual collect.
+      ...(gameState?.rulesVersion === 2 ? [] : [
+        { action: 'collect' as const, icon: 'collect' as IconName, label: 'Collect', title: 'Collect resources from controlled territory' },
+      ]),
     ];
 
     return (
@@ -640,14 +642,6 @@ export default function PirateControls({
         {renderShipSelection()}
         {renderActionControls()}
         {renderScanSection()}
-
-        {/* Weather rites — VRF oracle control, self-gates to on-chain games */}
-        {gameState?.gameId && (
-          <div className="p8-instrument" style={{ padding: 'var(--p8-space-2)' }}>
-            <span className="p8-label">Weather rites</span>
-            <WeatherControl gameId={gameState.gameId} />
-          </div>
-        )}
       </div>
     );
   };

@@ -58,8 +58,9 @@ export function useSpectatorMode(
     async (targetGameId: string): Promise<GameState | null> => {
       // Use client-side fetching instead of API route (Cloudflare Workers compatible)
       const { fetchGameStateClient } = await import('@/lib/client/gameStateClient');
+      const { onChainToGameState } = await import('@/lib/client/typeAdapters');
       const gameState = await fetchGameStateClient(parseInt(targetGameId, 10));
-      return gameState;
+      return gameState ? onChainToGameState(gameState) : null;
     },
     [],
   );

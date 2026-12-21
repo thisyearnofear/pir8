@@ -64,13 +64,12 @@ export const createOnChainSlice: StateCreator<
     }
 
     const { fetchGameState } = await import("../lib/client/transactionBuilder");
-    const onChainState = await fetchGameState(walletAdapter, Number(gameId));
-    if (!onChainState) return null;
+    // fetchGameState already returns an adapted client GameState.
+    const adapted = await fetchGameState(walletAdapter, Number(gameId));
+    if (!adapted) return null;
 
-    const { mapOnChainToLocal } = await import("../utils/helpers");
-    const localState = mapOnChainToLocal(onChainState, gameId.toString());
-    set({ gameState: localState });
-    return localState;
+    set({ gameState: adapted });
+    return adapted;
   };
 
   const withOnChainAction = async <T>(
@@ -331,6 +330,28 @@ export const createOnChainSlice: StateCreator<
       }
     },
 
+    interceptRoute: async (
+      gameId: number,
+      shipId: string,
+      coordinate: string,
+      wallet: any,
+    ): Promise<boolean> => {
+      try {
+        const walletAdapter = await createWalletAdapterOrNull(wallet);
+        if (!walletAdapter) throw new Error("Wallet not connected");
+        const { interceptRoute } = await import(
+          "../lib/client/transactionBuilder"
+        );
+        await withOnChainAction(
+          () => interceptRoute(walletAdapter, gameId, shipId, coordinate),
+          { gameId, wallet, errorMessage: "Intercept order failed" },
+        );
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
     collectResources: async (gameId: number, wallet: any): Promise<boolean> => {
       try {
         const walletAdapter = await createWalletAdapterOrNull(wallet);
@@ -383,30 +404,32 @@ export const createOnChainSlice: StateCreator<
       }
     },
 
-    requestWeather: async (gameId: number, wallet: any): Promise<number | null> => {
+    requestWeather: async (
+      gameId: number,
+      wallet: any,
+    ): Promise<{ signature: string; seed: number } | null> => {
       try {
         const walletAdapter = await createWalletAdapterOrNull(wallet);
         if (!walletAdapter) throw new Error("Wallet not connected");
         const { requestWeather } = await import("../lib/client/transactionBuilder");
-        const { seed } = await withOnChainAction(
+        return await withOnChainAction(
           () => requestWeather(walletAdapter, gameId),
-          { gameId, wallet, errorMessage: "Failed to request weather" },
+          // No gameId/wallet refresh options: a post-confirm refresh failure
+          // must not report the confirmed request (and its signature) failed.
+          { errorMessage: "Failed to request weather" },
         );
-        return seed;
       } catch {
         return null;
       }
     },
 
     fetchWeatherState: async (gameId: number, wallet: any) => {
-      try {
-        const walletAdapter = await createWalletAdapterOrNull(wallet);
-        if (!walletAdapter) return null;
-        const { fetchWeatherState } = await import("../lib/client/transactionBuilder");
-        return await fetchWeatherState(walletAdapter, gameId);
-      } catch {
-        return null;
-      }
+      // No catch-null: read errors surface to the caller so the UI can show
+      // "unavailable" instead of pretending there is no weather request.
+      const walletAdapter = await createWalletAdapterOrNull(wallet);
+      if (!walletAdapter) throw new Error("Wallet not connected");
+      const { fetchWeatherState } = await import("../lib/client/transactionBuilder");
+      return await fetchWeatherState(walletAdapter, gameId);
     },
 
     debugSettleWeather: async (gameId: number, wallet: any, preset?: "calm" | "storm" | "fog"): Promise<boolean> => {

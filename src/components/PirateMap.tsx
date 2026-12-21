@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useMemo, useCallback } from "react";
 import type { CSSProperties } from "react";
-import { GameMap, Ship, ShipType, TerritoryCellType } from "../types/game";
+import { GameMap, Ship, ShipType, TerritoryCellType, GameEvent, WeatherEffect } from "../types/game";
 import { PirateGameManager } from "../lib/pirateGameEngine";
 import { MapEngine } from "@/lib/engine/map";
 import { GameBalance } from "../lib/gameBalance";
@@ -11,7 +11,11 @@ import { useMobileOptimized } from "@/hooks/useMobileOptimized";
 import { buildVisibilityProjection } from "@/lib/visibility";
 import { buildCellAriaLabel } from "@/lib/cellAccessibility";
 import dynamic from "next/dynamic";
+import type { BlackwaterRoute } from "@/lib/blackwater";
+import type { RoundIncome } from "@/types/game";
 import type { ChartCell, ChartShip } from "./chart/ChartStage";
+import { useCameraMode } from "@/lib/voyageCamera";
+import { useResponsiveSafe } from "@/contexts/ResponsiveContext";
 
 // three.js (~1MB) must not ride along with first paint: the chart canvas only
 // mounts after boot when chart mode is on, so split it into its own chunk.
@@ -40,6 +44,37 @@ interface PirateMapProps {
   /** 0..1 — how much of the turn remains. Drives the lantern. Defaults to full. */
   turnProgress?: number;
   turnNumber?: number;
+  /** Active weather — drives the chart's storm/fog look. */
+  weather?: WeatherEffect | null;
+  /** Latest event; a visible ship_attacked animates on the chart table. */
+  lastEvent?: GameEvent | null;
+  /** Drill/demo board: scenery only, no hover intel or selection panels. */
+  drill?: boolean;
+  /** Drill annotations: coordinate → short label rendered on the square. */
+  drillTargets?: Record<string, string>;
+  /**
+   * Fill the table: inside a `containerType: size` flex cell, size the board
+   * from container units instead of content, and hide the detail blocks the
+   * action rail already covers. Replay/spectator uses keep the default.
+   */
+  fitTable?: boolean;
+  /** Current per-port gold rate for tooltips (defaults to the base 5). */
+  portRate?: number;
+  /**
+   * Living-miniature-sea mode (rules v2): full-bleed water sizing, the chart
+   * toggle stowed in the logbook, and route destinations marked on cells.
+   */
+  voyage?: boolean;
+  /** Offered route destinations (shared blackwaterRoutes derivation). */
+  routeOptions?: BlackwaterRoute[];
+  /** Destination currently being previewed (dotted route + gold outline). */
+  routePreview?: string | null;
+  /** Latest confirmed round receipt — powers the settlement flourishes. */
+  receipt?: RoundIncome;
+  /** Tapping a route cell previews it — never commits the sail. */
+  onPreview?: (coordinate: string | null) => void;
+  /** The canonical Battle of Blackwater — unlocks the broadside closeup. */
+  blackwater?: boolean;
 }
 
 const shipLabels: Record<ShipType, string> = {
@@ -131,6 +166,18 @@ export default function PirateMap({
   spectatorMode = "public",
   turnProgress = 1,
   turnNumber = 0,
+  weather = null,
+  lastEvent = null,
+  drill = false,
+  drillTargets,
+  fitTable = false,
+  portRate = 5,
+  voyage = false,
+  routeOptions,
+  routePreview = null,
+  onPreview,
+  blackwater = false,
+  receipt,
 }: PirateMapProps) {
   const [hoveredCoordinate, setHoveredCoordinate] = useState<string | null>(null);
   const [tooltipPosition, setTooltipPosition] = useState({ x: 0, y: 0 });
@@ -164,6 +211,14 @@ export default function PirateMap({
   // demand with `T`. The flat view is the fairness mode, not a fallback.
   // ---------------------------------------------------------------------------
   const [chartMode, setChartMode] = useState(false);
+  // Camera mode (cinematic/balanced/tactical) from the shared store — the
+  // select lives in the harbor menu and the voyage logbook. Reduced motion
+  // forces tactical no matter the preference.
+  const { prefersReducedMotion: reducedMotion } = useResponsiveSafe();
+  const cameraMode = useCameraMode(blackwater);
+  // DOM tokens stay visible until GL actually reports ready — on machines
+  // without WebGL the flat chart is the view, not an invisible board.
+  const [chartGlReady, setChartGlReady] = useState(false);
   // Once opened, keep the GL context alive but stopped. Toggling back is then a
   // fade, not a shader-compile hitch; before the first opening mobile/flat users
   // never pay for WebGL at all.
@@ -171,19 +226,90 @@ export default function PirateMap({
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const stored = window.localStorage.getItem(CHART_MODE_STORAGE_KEY);
+    let stored: string | null = null;
+    try {
+      stored = window.localStorage.getItem(CHART_MODE_STORAGE_KEY);
+    } catch {
+      stored = null; // private mode — fall through to the default
+    }
     if (stored !== null) {
       setChartMode(stored === "1");
       return;
     }
     // Default on where we can afford it. Reduced-motion users get the flat view.
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    setChartMode(!isMobile && !reduced);
-  }, [isMobile]);
+    setChartMode((voyage || !isMobile) && !reduced);
+  }, [isMobile, voyage]);
 
   useEffect(() => {
     if (chartMode) setChartBooted(true);
   }, [chartMode]);
+
+  // Strategic pitch: the board box flattens (wider than tall) and the ortho
+  // camera tilts to match — the projection stays affine, so DOM cells and
+  // sea-level points still line up exactly. Tactical/reduced keeps the square.
+  const angled =
+    voyage && chartMode && chartGlReady && cameraMode !== "tactical" && !reducedMotion;
+  const depth = angled ? (isMobile ? 0.92 : 0.82) : 1;
+  // The broadside closeup only exists in Blackwater on the chart view.
+  const engagement =
+    blackwater && chartMode && !reducedMotion && cameraMode !== "tactical"
+      ? cameraMode
+      : null;
+  const [engagementActive, setEngagementActive] = useState(false);
+  const [skipToken, setSkipToken] = useState(0);
+  const [srStatus, setSrStatus] = useState("");
+  const skipRef = useRef<HTMLButtonElement>(null);
+  const preShotFocus = useRef<Element | null>(null);
+  // Toggling flat/tactical mid-shot must not leave a stale scene behind.
+  useEffect(() => {
+    if (!engagement) setSkipToken((t) => t + 1);
+  }, [engagement]);
+  // Shot open/close a11y: announce the kill, offer keyboard users Skip,
+  // restore focus to whatever was live before (or the board) on dismissal.
+  useEffect(() => {
+    if (engagementActive) {
+      preShotFocus.current = document.activeElement;
+      setSrStatus("Broadside hit. Enemy ship sunk.");
+      const ae = document.activeElement as HTMLElement | null;
+      // Don't steal focus from an open dialog; help only page-level users.
+      if (
+        !document.querySelector("dialog[open]") &&
+        (!ae || ae === document.body || !!mapRef.current?.contains(ae))
+      ) {
+        skipRef.current?.focus({ preventScroll: true });
+      }
+    } else {
+      const ae = document.activeElement as HTMLElement | null;
+      // If focus was stranded inside the now-inert grid, hand it back.
+      if (
+        ae &&
+        preShotFocus.current &&
+        !document.querySelector("dialog[open]")
+      ) {
+        const stranded =
+          ae === document.body ||
+          ae.closest("[inert]") ||
+          ae === skipRef.current;
+        if (stranded) {
+          const prev = preShotFocus.current as HTMLElement | null;
+          const fallback =
+            mapRef.current
+              ?.closest(".voyage-table")
+              ?.querySelector<HTMLElement>(
+                ".voyage-orders button:not(:disabled)",
+              ) ??
+            mapRef.current?.querySelector<HTMLElement>('[tabindex="0"]') ??
+            mapRef.current;
+          (prev && prev !== document.body && document.contains(prev)
+            ? prev
+            : fallback
+          )?.focus?.({ preventScroll: true });
+        }
+      }
+      preShotFocus.current = null;
+    }
+  }, [engagementActive]);
 
   const toggleChartMode = useCallback(() => {
     setChartMode((prev) => {
@@ -203,6 +329,8 @@ export default function PirateMap({
       const target = e.target as HTMLElement | null;
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
       if (target?.isContentEditable) return;
+      // Hotkeys stay out of a summoned native dialog (the logbook).
+      if (document.querySelector("dialog[open]")) return;
       if (e.key === "t" || e.key === "T") {
         e.preventDefault();
         toggleChartMode();
@@ -210,6 +338,14 @@ export default function PirateMap({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
+  }, [toggleChartMode]);
+
+  // The under-board toggle is stowed in the voyage logbook; the same action
+  // arrives as a custom event there (T key keeps working everywhere).
+  useEffect(() => {
+    const onToggle = () => toggleChartMode();
+    window.addEventListener("pir8:toggle-chart", onToggle);
+    return () => window.removeEventListener("pir8:toggle-chart", onToggle);
   }, [toggleChartMode]);
 
   // CONSOLIDATED animation state
@@ -258,7 +394,8 @@ export default function PirateMap({
     () =>
       buildVisibilityProjection({
         gameMap,
-        ships,
+        // Sunk hulls grant no vision and hold no coordinate.
+        ships: ships.filter((ship) => ship.health > 0),
         currentPlayerPK,
         scannedCoordinates,
         revealedCoordinates,
@@ -268,8 +405,26 @@ export default function PirateMap({
   );
   const visibleShips = visibility.visibleShips;
 
+  // Offered route destinations, only on surveyed water — hidden intel stays
+  // hidden even from the price flags.
+  const routeByCoord = useMemo(() => {
+    const map = new Map<string, BlackwaterRoute>();
+    for (const r of routeOptions ?? []) {
+      if (visibility.getCoordinateIntel(r.coordinate) === "current") {
+        map.set(r.coordinate, r);
+      }
+    }
+    return map;
+  }, [routeOptions, visibility]);
+
   const handleCellClick = (coordinate: string) => {
     if (!isMyTurn) return;
+    // A route destination tap previews the sail; only the orders console
+    // commits it, so a touch can never silently move the ship.
+    if (routeByCoord.has(coordinate)) {
+      onPreview?.(coordinate);
+      return;
+    }
     const ship = getShipAtPosition(coordinate);
     if (ship && isMyShip(ship) && onShipClick) {
       onShipClick(ship);
@@ -287,7 +442,12 @@ export default function PirateMap({
   };
 
   const handleCellHover = (coordinate: string, event: React.MouseEvent) => {
-    if (isMobile) return;
+    if (isMobile || drill) return;
+    // The tooltip must never sit on top of a marked route cell.
+    if (routeByCoord.has(coordinate)) {
+      setHoveredCoordinate(null);
+      return;
+    }
     setHoveredCoordinate(coordinate);
     setTooltipPosition({ x: event.clientX, y: event.clientY });
   };
@@ -297,6 +457,7 @@ export default function PirateMap({
   const shipByCoordinate = useMemo(() => {
     const index = new Map<string, Ship>();
     for (const ship of visibleShips) {
+      if (ship.health <= 0) continue;
       index.set(PirateGameManager.coordinateToString(ship.position), ship);
     }
     return index;
@@ -433,7 +594,10 @@ export default function PirateMap({
             animationClass={animationClass && !shouldReduceAnimations() ? animationClass : undefined}
           />
 
-          <div className="health-bar">
+          <div
+            className="health-bar"
+            data-full-health={ship.health >= ship.maxHealth || undefined}
+          >
             <div
               className="h-full transition-all duration-300"
               style={{
@@ -497,22 +661,64 @@ export default function PirateMap({
     return out;
   }, [gridSize, cellIndex, visibility, currentPlayerPK]);
 
-  const chartShips = useMemo<ChartShip[]>(
-    () =>
-      visibleShips
-        .filter((ship) => ship.health > 0)
-        .map((ship) => ({
-          id: ship.id,
-          x: ship.position.x,
-          y: ship.position.y,
-          kind: ship.type,
-          owner: isMyShip(ship) ? ("me" as const) : ("enemy" as const),
-          healthPct: Math.max(0, Math.min(1, ship.health / (ship.maxHealth || 1))),
-          selected: ship.id === selectedShipId,
-        })),
+  // One-shot wreck for the sink animation: the fleet list drops health-0
+  // ships, so a just-sunk target is re-added from the previous render — only
+  // when both ships were on the chart, the attacker still is, and the
+  // target's cell is currently lit. Hidden kills stay log lines.
+  const previousVisibleShips = useRef<Ship[]>([]);
+  useEffect(() => {
+    previousVisibleShips.current = visibleShips;
+  }, [visibleShips]);
+  const wreckRef = useRef<{ eventId: unknown; ship: Ship } | null>(null);
+
+  const chartShips = useMemo<ChartShip[]>(() => {
+    const list = visibleShips.filter((ship) => ship.health > 0);
+    if (
+      lastEvent?.type === "ship_attacked" &&
+      lastEvent.data?.targetDestroyed &&
+      lastEvent.data?.targetShipId &&
+      lastEvent.data?.shipId
+    ) {
+      if (wreckRef.current && wreckRef.current.eventId !== lastEvent.id) {
+        wreckRef.current = null;
+      }
+      if (!wreckRef.current) {
+        const targetId = String(lastEvent.data.targetShipId);
+        const attackerId = String(lastEvent.data.shipId);
+        const prev = previousVisibleShips.current;
+        const target = prev.find((s) => s.id === targetId);
+        const cellLit = target
+          ? visibility.getCoordinateIntel(
+              PirateGameManager.coordinateToString(target.position),
+            ) === "current"
+          : false;
+        if (
+          target &&
+          prev.some((s) => s.id === attackerId) &&
+          list.some((s) => s.id === attackerId) &&
+          cellLit
+        ) {
+          wreckRef.current = { eventId: lastEvent.id, ship: { ...target, health: 0 } };
+        }
+      }
+      if (wreckRef.current && wreckRef.current.eventId === lastEvent.id) {
+        list.push(wreckRef.current.ship);
+      }
+    } else {
+      wreckRef.current = null;
+    }
+    return list.map((ship) => ({
+      id: ship.id,
+      x: ship.position.x,
+      y: ship.position.y,
+      kind: ship.type,
+      owner: isMyShip(ship) ? ("me" as const) : ("enemy" as const),
+      healthPct: Math.max(0, Math.min(1, ship.health / (ship.maxHealth || 1))),
+      selected: ship.id === selectedShipId,
+      dying: ship.health <= 0,
+    }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [visibleShips, selectedShipId, currentPlayerPK],
-  );
+  }, [lastEvent, visibleShips, selectedShipId, currentPlayerPK, visibility]);
 
   // Roving tabindex: one tab stop for the whole board, arrows move within it.
   // 100 tab stops made the map a keyboard trap.
@@ -548,7 +754,7 @@ export default function PirateMap({
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [gridSize, focusCell, isMyTurn, selectedShipId, visibleShips],
+    [gridSize, focusCell, isMyTurn, selectedShipId, visibleShips, routeByCoord, onPreview],
   );
 
   const initialFocus = useMemo(() => {
@@ -562,14 +768,25 @@ export default function PirateMap({
   }, [initialFocus]);
 
   return (
-    <div className={`relative ${classes.container}`} ref={mapRef}>
+    <div
+      className={`relative ${classes.container}`}
+      ref={mapRef}
+      style={
+        voyage
+          ? { width: `min(96cqw, ${96 / depth}cqh)`, flexShrink: 0 }
+          : fitTable
+            ? { width: 'min(96cqw, max(0px, calc(92cqh - 36px)))', flexShrink: 0 }
+            : undefined
+      }
+    >
       {/* The board box. The canvas and the DOM grid share this exact rectangle,
           which is what keeps the 3D picture aligned with the hit targets. */}
       <div
-        className={`relative ${chartMode ? "chart-mode" : ""}`}
+        className={`relative ${chartMode && chartGlReady ? "chart-mode" : ""}`}
+        data-camera={chartMode && chartGlReady ? (angled ? "strategic" : "tactical") : undefined}
         style={{
           maxWidth: isMobile ? "min(98vw, 85vh)" : "auto",
-          aspectRatio: "1",
+          aspectRatio: String(1 / depth),
           margin: "0 auto",
           width: "100%",
         }}
@@ -582,18 +799,42 @@ export default function PirateMap({
             selected={selectedShip ? { x: selectedShip.position.x, y: selectedShip.position.y } : null}
             turnProgress={turnProgress}
             active={chartMode}
-            glideKey="match-intro"
+            // fitTable locks the picture to the DOM grid immediately — the
+            // wide intro glide would leave hit cells misaligned mid-flight.
+            glideKey={fitTable ? null : "match-intro"}
+            weather={weather}
+            lastEvent={lastEvent}
+            onGlReady={setChartGlReady}
+            openSea={voyage}
+            engagement={engagement}
+            stormMotion={angled}
+            reducedMotion={reducedMotion}
+            onEngagementActive={setEngagementActive}
+            skipEngagement={skipToken}
+            receipt={receipt}
             className="rounded-[3px]"
           />
         )}
 
         <div
+          aria-hidden={drill || undefined}
           className={`grid relative ${classes.grid} ${isMobile ? "mobile-map-grid" : "game-grid"} ${
             chartMode ? "w-full h-full" : ""
           }`}
+          // The closeup owns the sea while it plays: backdrop input is inert.
+          inert={engagementActive || undefined}
           style={{
             gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))`,
+            gridTemplateRows: `repeat(${gridSize}, minmax(0, 1fr))`,
             aspectRatio: chartMode ? undefined : "1",
+            // Flat-view-only breathing room; .chart-mode owns its own
+            // alignment, so no forced gap/padding in 3D.
+            ...(fitTable && !chartMode
+              ? {
+                  gap: 'clamp(1px, 0.5cqh, 4px)',
+                  padding: 'clamp(1px, 0.8cqh, 8px)',
+                }
+              : {}),
           }}
         >
           {Array.from({ length: totalCells }, (_, index) => {
@@ -609,6 +850,7 @@ export default function PirateMap({
             const cellData = getCellAt(coordinate);
 
             const shipHere = getShipAtPosition(coordinate);
+            const route = routeByCoord.get(coordinate);
             const cellAriaLabel = buildCellAriaLabel({
               coordinate,
               ship: shipHere,
@@ -626,14 +868,21 @@ export default function PirateMap({
               <div
                 key={coordinate}
                 data-coordinate={coordinate}
-                aria-label={cellAriaLabel}
-                role="button"
-                tabIndex={isMyTurn ? (coordinate === focusedCoordinate ? 0 : -1) : -1}
+                aria-label={
+                  drill
+                    ? undefined
+                    : route
+                      ? `${cellAriaLabel} — ${route.name.toLowerCase()} route, ${route.gold} gold`
+                      : cellAriaLabel
+                }
+                role={drill ? undefined : "button"}
+                tabIndex={drill ? undefined : isMyTurn ? (coordinate === focusedCoordinate ? 0 : -1) : -1}
                 onFocus={() => setFocusedCoordinate(coordinate)}
                 onKeyDown={(e) => handleCellKeyDown(e, coordinate)}
                 className={`
                   territory-cell cursor-pointer
                   ${isMyTurn ? "hover:bg-[var(--p8-lamp)] hover:bg-opacity-20" : ""}
+                  ${routePreview === coordinate ? "voyage-route-selected" : ""}
                   ${selectedShipId && getShipAtPosition(coordinate)?.id === selectedShipId ? "ring-2 ring-[var(--p8-lamp)]" : ""}
                   ${tacticalState.isMoveOption ? "ring-1 ring-[var(--p8-signal)] bg-[var(--p8-signal)] bg-opacity-10" : ""}
                   ${tacticalState.isAttackOption ? "ring-2 ring-[var(--p8-threat)] bg-[var(--p8-threat)] bg-opacity-15" : ""}
@@ -660,9 +909,33 @@ export default function PirateMap({
                       ? "HOT"
                       : cellData.owner === currentPlayerPK
                         ? "YOU"
-                        : cellData.owner.startsWith("AI_")
-                          ? "AI"
-                          : "CAP"}
+                        : drill
+                          ? "REEF"
+                          : cellData.owner.startsWith("AI_")
+                            ? "AI"
+                            : "CAP"}
+                  </span>
+                )}
+
+                {drill && drillTargets?.[coordinate] && (
+                  <span
+                    className="pointer-events-none absolute inset-x-0 bottom-0 text-center text-[11px] font-black leading-none"
+                    style={{
+                      color: "var(--p8-lamp)",
+                      textShadow: "0 1px 2px rgba(0,0,0,0.9)",
+                      fontFamily: "var(--p8-font-instrument)",
+                    }}
+                  >
+                    {drillTargets[coordinate]}
+                  </span>
+                )}
+
+                {route && (
+                  <span
+                    className="voyage-route-flag"
+                    aria-hidden="true"
+                  >
+                    +{route.gold}g
                   </span>
                 )}
 
@@ -689,10 +962,68 @@ export default function PirateMap({
             the ownership label in both views. The old second grid doubled the DOM
             nodes and ran an animate-pulse per contested cell. */}
         {null}
+
+        {/* Dotted route preview: sloop to the selected destination only.
+            Non-interactive — it announces, never orders. */}
+        {routePreview && (() => {
+          const sloop = visibleShips.find(
+            (s) => s.health > 0 && s.type === "sloop" && isMyShip(s),
+          );
+          const dest = routeByCoord.get(routePreview);
+          if (!sloop || !dest) return null;
+          const [dx, dy] = dest.coordinate.split(",").map(Number);
+          return (
+            <svg
+              className="voyage-route-line"
+              viewBox={`0 0 ${gridSize} ${gridSize}`}
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <line
+                x1={sloop.position.x + 0.5}
+                y1={sloop.position.y + 0.5}
+                x2={(dx ?? 0) + 0.5}
+                y2={(dy ?? 0) + 0.5}
+              />
+            </svg>
+          );
+        })()}
+
+        {/* Skip scene — the only control left live while the closeup plays;
+            Escape does the same. Sits outside the inert grid. */}
+        {engagementActive && (
+          <button
+            type="button"
+            ref={skipRef}
+            onClick={() => setSkipToken((t) => t + 1)}
+            onPointerUp={(event) => {
+              if (
+                event.pointerType === "touch" ||
+                event.pointerType === "pen"
+              ) {
+                event.preventDefault();
+                setSkipToken((t) => t + 1);
+              }
+            }}
+            className="voyage-skip-scene touch-manipulation"
+          >
+            Skip scene
+          </button>
+        )}
       </div>
 
-      {/* View toggle + the one contextual hint. */}
-      <div className="mt-2 flex items-center justify-center gap-2">
+      {/* Screen-reader narration for the closeup — the canvas is aria-hidden
+          and the grid is inert, so the kill still reaches non-sighted play. */}
+      <div role="status" aria-live="polite" className="sr-only">
+        {srStatus}
+      </div>
+
+      {/* View toggle + the one contextual hint — stowed in the logbook on voyages. */}
+      {!voyage && (
+      <div
+        className="flex items-center justify-center gap-2"
+        style={{ marginTop: chartMode ? "6%" : 8 }}
+      >
         <button
           type="button"
           onClick={toggleChartMode}
@@ -704,17 +1035,21 @@ export default function PirateMap({
           <kbd className="ml-1 rounded bg-slate-800 px-1 text-[10px] text-cyan-200/70">T</kbd>
         </button>
       </div>
+      )}
 
-      {hoveredCoordinate && (
+      {/* Tooltip reads the same projection the fog uses — hidden sectors
+          stay hidden. Drills get scenery, not intel. */}
+      {hoveredCoordinate && !drill && visibility.getVisibleCell(hoveredCoordinate) && (
         <TerritoryTooltip
-          type={getCellAt(hoveredCoordinate)?.type as any}
+          type={visibility.getVisibleCell(hoveredCoordinate)!.type as TerritoryCellType}
           position={tooltipPosition}
           isVisible={true}
+          portRate={portRate}
         />
       )}
 
       {/* Selection info - Mobile Optimized */}
-      {selectedShipId && (
+      {selectedShipId && !drill && !fitTable && (
         <div className="mt-2 sm:mt-4 p-2 sm:p-3 bg-slate-950/80 border border-cyan-300/50 rounded-lg text-center w-full max-w-xs mx-auto">
           <div className="text-xs sm:text-sm text-cyan-100 font-mono truncate">
             {selectedShip?.type ?? "Ship"} selected
@@ -734,15 +1069,15 @@ export default function PirateMap({
       )}
 
       {/* Hover info - Mobile Optimized */}
-      {hoveredCoordinate && (
+      {hoveredCoordinate && !drill && !fitTable && (
         <div className="mt-1 sm:mt-2 p-1.5 sm:p-2 bg-black bg-opacity-50 border border-gray-500 rounded text-center w-full max-w-xs mx-auto">
           <div className="text-xs text-gray-300 truncate">
             Pos: {hoveredCoordinate}
           </div>
-          {getCellAt(hoveredCoordinate) && (
+          {visibility.getVisibleCell(hoveredCoordinate) && (
             <div className="text-xs text-[var(--p8-signal)] truncate">
-              {getCellAt(hoveredCoordinate)?.type}
-              {getCellAt(hoveredCoordinate)?.owner && (
+              {visibility.getVisibleCell(hoveredCoordinate)?.type}
+              {visibility.getVisibleCell(hoveredCoordinate)?.owner && (
                 <span className="text-[var(--p8-lamp)]"> (Ctrl)</span>
               )}
             </div>

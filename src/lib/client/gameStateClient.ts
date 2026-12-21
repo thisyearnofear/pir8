@@ -80,6 +80,12 @@ function sanitizeSolanaData(data: any): any {
     return data.toBase58();
   }
 
+  // Byte arrays (e.g. bit-packed scanned_coordinates) must become plain
+  // arrays before the generic object branch turns them into {"0": n, ...}.
+  if (data instanceof Uint8Array) {
+    return Array.from(data);
+  }
+
   // Handle BN (BigNumber)
   if (data.toNumber && typeof data.toNumber === "function") {
     try {

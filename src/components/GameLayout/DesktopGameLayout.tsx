@@ -9,18 +9,21 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import PirateMap from "../PirateMap";
 import AIReasoningPanel from "../AIReasoningPanel";
 import TerritoryBonusPanel from "../TerritoryBonusPanel";
 import GameEventLog from "../GameEventLog";
 import ShipActionModal from "../ShipActionModal";
 import InstrumentStrip from "../hud/InstrumentStrip";
+import VoyageLedger from "../hud/VoyageLedger";
 import ActionRail from "../hud/ActionRail";
 import MenuDrawer from "../hud/MenuDrawer";
 import { Haptic } from "@/utils/haptics";
 import { GameState, Ship, Player } from "@/types/game";
 import { AIReasoning } from "@/lib/pirateGameEngine";
+import { portGold } from "@/lib/engine/weather";
+import { blackwaterRoutes, BLACKWATER_TIDE } from "@/lib/blackwater";
 
 interface DesktopGameLayoutProps {
   // Game state
@@ -86,6 +89,9 @@ interface DesktopGameLayoutProps {
   aiReasoning?: AIReasoning | null;
   showAIReasoning?: boolean;
   onToggleAIReasoning?: () => void;
+
+  /** Compact practice controls rendered inside the Voyage ledger. */
+  practiceTools?: ReactNode;
 }
 
 export function DesktopGameLayout({
@@ -127,11 +133,29 @@ export function DesktopGameLayout({
   aiReasoning,
   showAIReasoning,
   onToggleAIReasoning,
+  practiceTools,
 }: DesktopGameLayoutProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<
     "stats" | "actions" | "build" | "ai"
   >("stats");
+  // Route preview: the destination tapped on the chart but not yet sailed.
+  const [routePreview, setRoutePreview] = useState<string | null>(null);
+  useEffect(() => {
+    setRoutePreview(null);
+  }, [gameState.gameId, gameState.turnNumber, selectedShipId, currentPlayerPK]);
+
+  const isVoyage = gameState.rulesVersion === 2;
+  const isScenario = !!gameState.scenario;
+  // Route offers only while the helm is free: the captain's turn, no ship
+  // already selected (a picked frigate takes the real order vocabulary).
+  const routeOptions = useMemo(
+    () =>
+      isVoyage && isMyTurn && !isSpectator && !selectedShipId
+        ? blackwaterRoutes(gameState)
+        : [],
+    [isVoyage, isMyTurn, isSpectator, selectedShipId, gameState],
+  );
 
   const allShips = gameState.players
     ? gameState.players
@@ -151,14 +175,42 @@ export function DesktopGameLayout({
           isOpen={true}
           onClose={onCloseShipActionModal}
           onAction={(action) => onShipAction(shipActionModalShip.id, action)}
+          canCollect={gameState.rulesVersion !== 2}
         />
       )}
 
-      {/* ===== DESKTOP GAME LAYOUT ===== */}
-      <div className="h-screen flex flex-col bg-[var(--p8-ink)]">
+      {/* ===== DESKTOP GAME LAYOUT =====
+          v2 voyages are the living miniature sea: helm + water + orders, no
+          instrument rail, side panels or hint row. Legacy keeps its table. */}
+      <div
+        className={
+          isVoyage
+            ? "voyage-table"
+            : "h-dvh flex flex-col bg-[var(--p8-ink)]"
+        }
+        data-scenario={isScenario || undefined}
+      >
+        {isVoyage && (
+          <VoyageLedger
+            gameState={gameState}
+            currentPlayer={currentPlayer}
+            isMyTurn={isMyTurn}
+            isPracticeMode={isPracticeMode}
+            isSpectator={isSpectator}
+            scannedCoordinates={scannedCoordinates}
+            selectedShipId={selectedShipId}
+            practiceTools={practiceTools}
+            preview={routePreview}
+            onPreview={setRoutePreview}
+            onOpenMenu={() => setMenuOpen(true)}
+            routeOptions={routeOptions}
+          />
+        )}
+
         {/* ===== INSTRUMENT STRIP =====
             The brass rail at the table's edge: helm, weather, stores, log.
             Same instrument on every screen size (DESIGN.md §9). */}
+        {!isVoyage && (
         <InstrumentStrip
           isMyTurn={isMyTurn}
           currentPlayerName={currentPlayerName}
@@ -168,6 +220,8 @@ export function DesktopGameLayout({
           weather={gameState.globalWeather}
           resources={currentPlayer?.resources ?? null}
           isPracticeMode={isPracticeMode}
+          rulesVersion={gameState.rulesVersion}
+          scenario={!!gameState.scenario}
           isSpectator={isSpectator}
           menuOpen={menuOpen}
           onToggleMenu={() => {
@@ -175,9 +229,19 @@ export function DesktopGameLayout({
             setMenuOpen(!menuOpen);
           }}
         />
+        )}
 
-        {/* ===== MAIN CONTENT - MAP AS HERO ===== */}
-        <div className="flex-1 flex items-center justify-center p-4 relative overflow-hidden">
+        {/* ===== MAIN CONTENT - THE WATER =====
+            v2 fills a container-typed sea cell with a stable square board;
+            legacy keeps its padded chart area and floating panels. */}
+        <div
+          className={
+            isVoyage
+              ? "voyage-water"
+              : "flex-1 min-h-0 min-w-0 flex items-center justify-center p-4 relative overflow-hidden"
+          }
+          style={isVoyage ? undefined : { containerType: 'size' }}
+        >
           <PirateMap
             gameMap={gameState.gameMap}
             ships={allShips}
@@ -189,6 +253,22 @@ export function DesktopGameLayout({
             currentPlayerPK={currentPlayerPK}
             scannedCoordinates={scannedCoordinates}
             turnNumber={gameState.turnNumber}
+            weather={gameState.globalWeather}
+            lastEvent={gameState.eventLog[gameState.eventLog.length - 1]}
+            portRate={portGold(
+              isPracticeMode || gameState.rulesVersion === 2 ? gameState.globalWeather : null,
+            )}
+            voyage={isVoyage}
+            blackwater={isScenario && isPracticeMode && !isSpectator}
+            receipt={
+              isScenario && isPracticeMode && !isSpectator
+                ? gameState.lastIncome?.[BLACKWATER_TIDE]
+                : undefined
+            }
+            routeOptions={routeOptions}
+            routePreview={routePreview}
+            onPreview={setRoutePreview}
+            fitTable
           />
 
           {/* AI Reasoning Panel */}
@@ -199,8 +279,8 @@ export function DesktopGameLayout({
             showHints={isPracticeMode}
           />
 
-          {/* LEFT SIDE PANELS */}
-          {currentPlayer && (
+          {/* LEFT SIDE PANELS — v2 stows the floating panels entirely */}
+          {!isVoyage && currentPlayer && !gameState.scenario && (
             <div className="absolute top-4 left-4 z-30 flex flex-col gap-3 max-w-xs">
               <GameEventLog
                 events={gameState.eventLog}
@@ -211,7 +291,7 @@ export function DesktopGameLayout({
           )}
 
           {/* TERRITORY BONUS PANEL */}
-          {currentPlayer && (
+          {!isVoyage && currentPlayer && !gameState.scenario && (
             <div className="absolute top-4 right-4 z-30">
               <TerritoryBonusPanel
                 player={currentPlayer}
@@ -224,7 +304,9 @@ export function DesktopGameLayout({
 
         {/* ===== ACTION RAIL =====
             The near edge of the table: selected-ship plaque, disposition
-            instruments, and the single End Turn lever (DESIGN.md §8.3). */}
+            instruments, and the single End Turn lever (DESIGN.md §8.3).
+            Ordinary v2 keeps it; the scenario orders console replaces it. */}
+        {!isScenario && (
         <ActionRail
           isSpectator={isSpectator}
           selectedShip={selectedShip ?? null}
@@ -242,14 +324,17 @@ export function DesktopGameLayout({
             onEndTurn();
           }}
         />
+        )}
 
         {/* Keyboard Shortcuts Hint — inside the token system, stowed on narrow tables */}
+        {!isVoyage && (
         <div className="p8-keyhints p8-stow-sm">
           <span><kbd>E</kbd> End Turn</span>
           {!isPracticeMode && <span><kbd>C</kbd> Collect</span>}
           <span><kbd>T</kbd> Chart view</span>
           <span><kbd>Esc</kbd> Deselect</span>
         </div>
+        )}
 
         {/* ===== CAPTAIN'S LEDGER =====
             One drawer for every screen — bottom sheet narrow, starboard

@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 240">
+  <view id="cove" viewBox="300 0 300 240"/>
+  <defs>
+    <g id="palm">
+      <path d="M0,0 C-4,-2 -8,-6 -11,-12 C-5,-10 -2,-6 0,-3 Z" fill="#2e5d33"/>
+      <path d="M0,0 C-6,0 -12,-1 -17,-5 C-10,-6 -4,-4 0,-2 Z" fill="#3a7040"/>
+      <path d="M0,0 C-4,3 -9,5 -15,6 C-9,9 -3,6 0,2 Z" fill="#274e2b"/>
+      <path d="M0,0 C3,4 7,8 13,10 C8,4 4,2 0,1 Z" fill="#35683a"/>
+      <path d="M0,0 C6,-1 12,-3 16,-8 C9,-6 4,-3 0,-1 Z" fill="#2e5d33"/>
+      <path d="M0,0 C2,-4 6,-9 11,-13 C9,-6 5,-2 0,0 Z" fill="#417a46"/>
+      <circle r="1.6" fill="#223f24"/>
+    </g>
+  </defs>
+
+  <!-- ===== TOP-LEFT HEADLAND (viewBox half, 0..300) ===== -->
+  <g>
+    <!-- outer shallows: layered translucent shelf -->
+    <path d="M0,0 H232 C228,22 240,38 236,58 C230,92 214,104 216,132 C219,166 208,188 196,210 C186,228 180,222 176,216 Q110,232 0,218 Z"
+          fill="#57c4c9" opacity="0.28"/>
+    <path d="M0,0 H210 C206,18 218,34 214,52 C209,82 196,94 198,120 C201,152 190,172 180,192 C172,200 166,204 162,206 Q90,224 0,202 Z"
+          fill="#6fd3cf" opacity="0.34"/>
+    <!-- broken white surf paths riding the shelf edge -->
+    <path d="M214,26 C222,44 218,66 210,84 C202,102 200,120 203,138 C207,164 196,186 184,204"
+          fill="none" stroke="#f3efe2" stroke-width="3" stroke-linecap="round"
+          stroke-dasharray="14 9 6 12 18 8" opacity="0.75"/>
+    <path d="M198,14 C208,32 206,54 198,72 C190,90 189,108 192,126 C196,150 186,170 174,188"
+          fill="none" stroke="#eef1e4" stroke-width="2" stroke-linecap="round"
+          stroke-dasharray="8 11 20 9 5 14" opacity="0.55"/>
+    <!-- sand body: irregular angular coastline, cropped to the corner -->
+    <path d="M0,0 H182 L174,16 190,28 178,44 186,60 170,72 176,90 158,98 162,116 146,124 150,142 132,150 136,166 118,172 122,188 104,192 106,202 88,208 78,204 Q44,220 0,190 Z"
+          fill="#e0b46a"/>
+    <!-- inner warm sand tone -->
+    <path d="M0,0 H160 L150,14 164,26 152,40 158,54 142,64 148,80 132,88 136,104 120,112 124,128 108,134 112,150 96,156 100,170 84,176 86,190 72,196 62,200 Q30,202 0,184 Z"
+          fill="#eac57e"/>
+    <!-- dark cliff edges along the sea-facing lower rim -->
+    <path d="M118,172 136,166 132,150 150,142 146,124 162,116 158,98 176,90 170,72 186,60 178,44 190,28 182,14"
+          fill="none" stroke="#5c4632" stroke-width="5" stroke-linejoin="round" opacity="0.8"/>
+    <path d="M76,200 90,204 102,198 104,188 118,176"
+          fill="none" stroke="#4e3a28" stroke-width="6" stroke-linecap="round" opacity="0.85"/>
+    <!-- warm moss terraces inland -->
+    <path d="M28,22 C46,12 74,10 96,18 C84,30 60,36 40,34 C30,32 26,28 28,22 Z" fill="#7d8f4d"/>
+    <path d="M52,54 C72,44 96,44 112,52 C100,64 74,70 56,66 C48,63 46,58 52,54 Z" fill="#8fa05a"/>
+    <path d="M20,88 C36,80 58,80 72,88 C62,98 40,104 26,100 C18,96 16,92 20,88 Z" fill="#7d8f4d"/>
+    <path d="M60,120 C78,112 98,114 108,122 C98,132 76,136 62,132 C55,128 54,124 60,120 Z" fill="#93a55e"/>
+    <!-- palm cast shadows: offset translucent copies -->
+    <g opacity="0.35" fill="#1c2c1e" transform="translate(4,5)">
+      <use href="#palm" transform="translate(70,40) scale(1.15)"/>
+      <use href="#palm" transform="translate(100,58) rotate(35) scale(0.9)"/>
+      <use href="#palm" transform="translate(50,72) rotate(-25) scale(1.05)"/>
+      <use href="#palm" transform="translate(88,110) rotate(70) scale(0.8)"/>
+      <use href="#palm" transform="translate(38,120) rotate(-55) scale(0.95)"/>
+      <use href="#palm" transform="translate(64,158) rotate(15) scale(0.7)"/>
+    </g>
+    <!-- clustered radial palms -->
+    <use href="#palm" transform="translate(70,40) scale(1.15)"/>
+    <use href="#palm" transform="translate(100,58) rotate(35) scale(0.9)"/>
+    <use href="#palm" transform="translate(50,72) rotate(-25) scale(1.05)"/>
+    <use href="#palm" transform="translate(88,110) rotate(70) scale(0.8)"/>
+    <use href="#palm" transform="translate(38,120) rotate(-55) scale(0.95)"/>
+    <use href="#palm" transform="translate(64,158) rotate(15) scale(0.7)"/>
+    <use href="#palm" transform="translate(26,34) rotate(110) scale(0.75)"/>
+    <use href="#palm" transform="translate(120,32) rotate(-80) scale(0.85)"/>
+    <!-- facet rocks in the surf -->
+    <g transform="translate(206,96)">
+      <path d="M0,-7 L7,-2 L5,5 L-4,6 L-8,-2 Z" fill="#8b8577"/>
+      <path d="M0,-7 L7,-2 L2,0 Z" fill="#a39d8c"/>
+      <path d="M-4,6 L2,0 L5,5 Z" fill="#6f695c"/>
+    </g>
+    <g transform="translate(196,152) scale(0.8)">
+      <path d="M0,-7 L7,-2 L5,5 L-4,6 L-8,-2 Z" fill="#938d7d"/>
+      <path d="M0,-7 L7,-2 L2,0 Z" fill="#aaa490"/>
+      <path d="M-4,6 L2,0 L5,5 Z" fill="#736d5f"/>
+    </g>
+    <g transform="translate(150,208) scale(1.1)">
+      <path d="M0,-7 L7,-2 L5,5 L-4,6 L-8,-2 Z" fill="#867f6e"/>
+      <path d="M0,-7 L7,-2 L2,0 Z" fill="#9d9784"/>
+      <path d="M-4,6 L2,0 L5,5 Z" fill="#68624f"/>
+    </g>
+    <!-- sand tufts and grounded rocks -->
+    <g stroke="#6e7a3c" stroke-width="1.4" stroke-linecap="round" fill="none">
+      <path d="M120,78 l-2,-6 M124,79 l1,-6 M127,78 l3,-5"/>
+      <path d="M70,140 l-3,-6 M74,141 l0,-6 M78,140 l3,-5"/>
+      <path d="M96,178 l-2,-5 M100,179 l1,-6 M104,178 l3,-4"/>
+      <path d="M40,98 l-3,-5 M44,99 l0,-6 M48,98 l3,-4"/>
+    </g>
+    <g fill="#7d7565">
+      <ellipse cx="108" cy="66" rx="4" ry="3"/>
+      <ellipse cx="54" cy="112" rx="3.4" ry="2.6"/>
+      <ellipse cx="86" cy="196" rx="3" ry="2.4"/>
+      <ellipse cx="30" cy="150" rx="2.6" ry="2"/>
+    </g>
+  </g>
+
+  <!-- ===== BOTTOM-RIGHT PROMONTORY (#cove view, 300..600) ===== -->
+  <g>
+    <!-- shelf under both skerries -->
+    <path d="M340,240 C338,214 352,196 372,188 C396,178 414,186 434,178 C452,170 468,180 486,176 C520,168 560,178 584,196 C596,206 600,214 600,240 Z"
+          fill="#57c4c9" opacity="0.26"/>
+    <path d="M360,240 C362,220 372,204 390,198 C410,192 424,198 442,192 C458,186 472,194 490,190 C516,184 548,192 566,206 C574,214 578,222 580,232 L580,240 Z"
+          fill="#6fd3cf" opacity="0.32"/>
+    <!-- broken surf -->
+    <path d="M372,186 C394,174 414,182 434,174 C450,166 468,176 486,172 C516,164 554,172 576,190"
+          fill="none" stroke="#f3efe2" stroke-width="3" stroke-linecap="round"
+          stroke-dasharray="12 10 7 14 16 9" opacity="0.7"/>
+    <!-- left skerry -->
+    <path d="M386,240 392,214 402,200 418,194 434,198 440,210 436,226 428,240 Z" fill="#e0b46a"/>
+    <path d="M394,240 400,218 410,206 424,202 432,210 428,224 420,240 Z" fill="#eac57e"/>
+    <path d="M392,214 402,200 418,194" fill="none" stroke="#5c4632" stroke-width="4" opacity="0.75"/>
+    <!-- right skerry -->
+    <path d="M496,240 492,218 500,202 516,194 536,192 552,200 560,214 556,240 Z" fill="#e0b46a"/>
+    <path d="M506,240 504,222 512,208 526,202 542,202 550,212 548,240 Z" fill="#eac57e"/>
+    <path d="M552,200 560,214 556,240" fill="none" stroke="#4e3a28" stroke-width="4" opacity="0.8"/>
+    <!-- sandy natural arch bridging the gap -->
+    <path d="M428,226 C444,212 468,210 492,220 L490,230 C468,222 448,224 434,236 Z" fill="#eac57e"/>
+    <path d="M430,230 C448,218 470,218 490,226" fill="none" stroke="#f3efe2" stroke-width="1.6" stroke-dasharray="5 6" opacity="0.6"/>
+    <!-- moss + palms on the skerries -->
+    <path d="M404,212 C412,206 424,206 430,212 C424,220 410,220 404,212 Z" fill="#7d8f4d"/>
+    <path d="M512,208 C522,202 538,202 546,208 C538,216 522,216 512,208 Z" fill="#8fa05a"/>
+    <g opacity="0.35" fill="#1c2c1e" transform="translate(4,5)">
+      <use href="#palm" transform="translate(416,214) rotate(20) scale(0.7)"/>
+      <use href="#palm" transform="translate(528,212) rotate(-30) scale(0.85)"/>
+      <use href="#palm" transform="translate(540,222) rotate(60) scale(0.6)"/>
+    </g>
+    <use href="#palm" transform="translate(416,214) rotate(20) scale(0.7)"/>
+    <use href="#palm" transform="translate(528,212) rotate(-30) scale(0.85)"/>
+    <use href="#palm" transform="translate(540,222) rotate(60) scale(0.6)"/>
+    <!-- boulders -->
+    <g transform="translate(360,206) scale(0.9)">
+      <path d="M0,-7 L7,-2 L5,5 L-4,6 L-8,-2 Z" fill="#8b8577"/>
+      <path d="M0,-7 L7,-2 L2,0 Z" fill="#a39d8c"/>
+    </g>
+    <g transform="translate(474,186) scale(0.7)">
+      <path d="M0,-7 L7,-2 L5,5 L-4,6 L-8,-2 Z" fill="#938d7d"/>
+      <path d="M0,-7 L7,-2 L2,0 Z" fill="#aaa490"/>
+    </g>
+    <g fill="#7d7565">
+      <ellipse cx="442" cy="206" rx="2.6" ry="2"/>
+      <ellipse cx="520" cy="196" rx="3" ry="2.2"/>
+    </g>
+  </g>
+</svg>

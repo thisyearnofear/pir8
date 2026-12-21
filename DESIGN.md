@@ -7,16 +7,15 @@ If a change contradicts this file, change this file first, deliberately.
 
 ## 1. Modality
 
-**PIR8 is a chart table in a captain's cabin.**
+**PIR8 is a living miniature sea on a captain's chart table.**
 
-The player is not using a dashboard. They are leaning over a lit chart on a wooden
-table at night, moving pewter tokens, with brass instruments at the table's edge.
+A sunlit, painted archipelago is the play surface. Brass and ink frame decisions, not rows of telemetry. The [experience plan](plans/miniature-sea.md) governs active play.
 
 That single sentence resolves most design arguments:
 
 | Question | Answer |
 |---|---|
-| Does this belong? | Would a captain's cabin contain it? |
+| Does this belong? | Does this help the next decision or make the sea feel alive? |
 | Cards, panels, tabs? | No. Instruments, drawers, ledgers. |
 | Neon glow? | No. Lantern light, ink, brass, sea. |
 | Emoji? | No. Never. |

@@ -21,12 +21,12 @@ Canonical: program `2TZwkCc8ffz7NGWYF3koXyRm75DHq9VL9kvHxXZu8kLy`, devnet, Ancho
 - [x] Deploy spike to devnet: `88YCejHKiTb1psuXt7nWjvf3L36GgQ14sWNWHqNtk2Qd` (deploy sig `Myqvqn...`). Program too big on upgrade → `solana program extend <id> 20000` first.
 - [x] Request path PROVEN on devnet: `initialize` + `rollDice`/`rollDicePriority` accepted by VRF program (`Idx` logged, correct 500k/800k fees to queue `Cuj97...`). Request tx e.g. `41Tromay...`.
 - [x] Fulfillment BLOCKED externally (research 2026-11-27): 6 requests (regular + high-priority + fresh wallet/player) accepted but never called back over ~40 min; queue drains to 0 and other programs (battle game `Gp7wZB...` → `SettleBattle` in ~1s) DO get fulfilled. Structure 1:1 with fulfilled request. No devnet VRF outage (status API: all `vrf_oracle` Operational). Lifecycle: purgeable ~121-124s, no refund; <10ms SLA is ER-delegated-queue only. Full notes in `docs/MAGICBLOCK_INTEGRATION.md` → VRF request lifecycle. Telegram Q ready: `41Tromay...` (unfulfilled) vs `bdYPqo...` (fulfilled), queue `Cuj97...`.
-- [x] GATE (compile+deploy+request): PASSED — spike builds, deploys, requests accepted. Fulfillment pending oracle-side; proceeding with retry-tolerant design.
+- [x] GATE (compile+deploy+request): PASSED — the spike built, deployed and had requests accepted. Fulfillment was externally blocked during that experiment; the canonical PIR8 callback later succeeded on December 21 (see MAGICBLOCK_INTEGRATION.md).
 - [x] Retry loop in spike: `retry-test.mjs` (fresh `caller_seed` per attempt, 60s timeout, `request_randomness(seed, high_priority)` + stale-seed-rejecting callback + `pending_seed/request_count/fulfilled_count` state). 5 attempts, no false fulfillment — mechanics proven, oracle silent.
 - [x] Local-oracle validation PASSED: MagicSVM test green (`tests-magicsvm/tests/vrf_retry.rs`), warp delivers exactly 1 callback through the identity gate; callback body = 849 CU on devnet via `debug_settle_demo` probe. Code path proven; devnet fulfillment is ops-only.
-- [ ] Ask Telegram engineers with both sigs (`41Tromay...` unfulfilled vs `bdYPqo...` fulfilled, queue `Cuj97...`) — DEFERRED (deadline): proceeding without live-oracle confirmation
+- [x] No operator answer needed for the submission claim: PIR8's own December 21 high-priority request was fulfilled. The reason the earlier experiment went unanswered remains unknown, and that result is not evidence of a latency guarantee.
 
-## Phase 4 — PIR8 port (DONE 2026-11-27, no oracle response)
+## Phase 4 — PIR8 port
 - [x] `src/instructions/weather.rs`: `request_weather_randomness(seed, high_priority)` + `callback_weather_randomness`, `WeatherState` PDA per game, stale-seed rejection, roll 1-100 mapped Calm/TradeWinds/Storm/Fog + `2 + rnd%4` turn duration
 - [x] Deployed to canonical devnet program; `scripts/prove-weather-vrf.mjs`: game created + 3 requests accepted (`2zeXTHpa…`, `4K8Q2SX…`, `ckyZGnt…`), `requests=3 fulfilled=0` — code path live, oracle silent
 - [x] `public/idl/pir8_game.json` regenerated and synced
@@ -35,10 +35,11 @@ Canonical: program `2TZwkCc8ffz7NGWYF3koXyRm75DHq9VL9kvHxXZu8kLy`, devnet, Ancho
 - [x] Hygiene: removed unused `MapPin` import (unblocked pre-push lint); added `scripts/deploy-canonical.sh` (always `--program-id 2TZwkCc8ffz...` — local keypair file does NOT match canonical)
 
 ## Phase 2 — PIR8 VRF wedge (only if Phase 1 passes)
-- [ ] Add `request_weather_randomness` / `callback_weather_randomness` + seed/status/turn fields to `PirateGame`
-- [ ] Use `vrf::consts` queue addresses, not hardcoded; `#[vrf]` / `#[vrf_callback]` macros
+- [x] Add `request_weather_randomness` / `callback_weather_randomness` and a separate `WeatherState` tracker PDA
+- [x] Use `vrf::consts` queue addresses, not hardcoded; `#[vrf]` / `#[vrf_callback]` macros
 - [ ] `anchor build`, regen IDL → `public/idl/pir8_game.json`, update `src/lib/client/transactionBuilder.ts`
-- [ ] Weather UI: "Seed with VRF" button + request status + Explorer links
+- [x] Weather UI: "Call for wind" button + request status + Explorer links
+- [x] [Finalized devnet callback](../docs/MAGICBLOCK_INTEGRATION.md) for Casual game `808343882`, December 21: Calm for four turns. This did not run a match or a Voyage payout.
 - [ ] One devnet match loop: create → join → start → VRF seed → move/attack → complete; save signatures
 
 ## Phase 3 — Submission assets

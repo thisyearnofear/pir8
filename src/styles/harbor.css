@@ -1,0 +1,575 @@
+/* harbor.css — living-harbor title screen. Scoped to .harbor-* and .hs-*
+   classes only; nothing here touches the rest of the app. */
+
+.harbor-root {
+  position: relative;
+  min-height: 100dvh;
+  overflow: hidden;
+}
+
+/* ===== the painting ===== */
+.harbor-scene {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.harbor-scene svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The 3D roadstead mounts into this layer; it only takes over once its
+   first real frame lands (data-ready), then the SVG poster retires. */
+.harbor-world {
+  position: absolute;
+  inset: 0;
+}
+.harbor-scene:has(.harbor-world[data-ready="true"]) > svg {
+  visibility: hidden;
+  animation-play-state: paused;
+}
+.harbor-scene:has(.harbor-world[data-ready="true"]) > svg * {
+  animation-play-state: paused !important;
+}
+
+/* Readability wash ON TOP of the painting — strong navy on the left where
+   the type sits, transparent past the middle. Never blocks the scene. */
+.harbor-scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    rgba(8, 26, 34, 0.82) 0%,
+    rgba(8, 26, 34, 0.45) 34%,
+    rgba(8, 26, 34, 0) 58%
+  );
+}
+
+/* Portrait: keep the hero ship + lighthouse inside the crop by anchoring the
+   1600px frame at ~65% across (hero centre ≈ x1040). */
+@media (orientation: portrait) {
+  .harbor-scene svg {
+    inset: auto;
+    top: 0;
+    left: 50%;
+    height: 100%;
+    width: 166.667dvh;
+    min-width: 100%;
+    max-width: none;
+    transform: translateX(-65%);
+  }
+  .harbor-scene::after {
+    background: linear-gradient(
+      180deg,
+      rgba(8, 26, 34, 0.72) 0%,
+      rgba(8, 26, 34, 0) 30%,
+      rgba(8, 26, 34, 0) 62%,
+      rgba(8, 26, 34, 0.72) 100%
+    );
+  }
+}
+
+/* ===== painting motion (all CSS; paused via .harbor-paused / menu / hidden) ===== */
+.hs-hero {
+  animation: hs-bob 7s ease-in-out infinite;
+  transform-box: view-box;
+  transform-origin: 1000px 560px;
+}
+.hs-pennant {
+  animation: hs-flutter 2.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+.hs-sunpath {
+  animation: hs-shimmer 9s ease-in-out infinite;
+}
+.hs-ripples ellipse {
+  animation: hs-ripple-spread 6s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.hs-ripples .hs-ripple2 {
+  animation-delay: 3s;
+}
+.hs-gulls .hs-g1 { animation: hs-wheel 26s linear infinite; }
+.hs-gulls .hs-g2 { animation: hs-wheel 31s linear infinite reverse; }
+.hs-gulls .hs-g3 { animation: hs-wheel 38s linear infinite; }
+.hs-gulls .hs-g4 { animation: hs-wheel 29s linear infinite reverse; }
+.hs-gulls .hs-g5 { animation: hs-wheel 34s linear infinite; }
+.hs-clouds {
+  animation: hs-drift 90s linear infinite;
+}
+.hs-cutter {
+  animation: hs-crossing 70s linear infinite;
+}
+.hs-beam {
+  animation: hs-sweep 11s ease-in-out infinite;
+  transform-origin: 1260px 279px;
+}
+.hs-skiff {
+  animation: hs-bob 5.4s ease-in-out infinite;
+  transform-origin: 640px 720px;
+}
+
+@keyframes hs-bob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  35% { transform: translateY(-4px) rotate(-0.4deg); }
+  70% { transform: translateY(3px) rotate(0.35deg); }
+}
+@keyframes hs-flutter {
+  0%, 100% { transform: scaleX(1) skewY(0deg); }
+  50% { transform: scaleX(0.86) skewY(4deg); }
+}
+@keyframes hs-shimmer {
+  0%, 100% { opacity: 0.85; }
+  50% { opacity: 0.6; }
+}
+@keyframes hs-ripple-spread {
+  0% { transform: scale(0.7); opacity: 0.5; }
+  80% { transform: scale(1.15); opacity: 0; }
+  100% { transform: scale(1.15); opacity: 0; }
+}
+@keyframes hs-wheel {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(26px, -14px); }
+  50% { transform: translate(48px, 4px); }
+  75% { transform: translate(24px, 16px); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes hs-drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(-80px); }
+}
+@keyframes hs-crossing {
+  from { transform: translateX(1400px); }
+  to { transform: translateX(-500px); }
+}
+@keyframes hs-sweep {
+  0%, 100% { transform: rotate(-7deg); opacity: 0.1; }
+  50% { transform: rotate(9deg); opacity: 0.24; }
+}
+
+/* Pause conditions: user toggle, menu open, document hidden, reduced motion. */
+.harbor-paused .harbor-scene *,
+.harbor-menu-open .harbor-scene *,
+.harbor-hidden .harbor-scene * {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .harbor-scene * {
+    animation: none !important;
+  }
+}
+
+/* ===== top bar ===== */
+.harbor-topbar {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  right: max(14px, env(safe-area-inset-right, 0px));
+  display: flex;
+  gap: 8px;
+  z-index: 10;
+}
+
+.harbor-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px;
+  border: none;
+  border-radius: var(--p8-radius, 6px);
+  background: rgba(8, 26, 34, 0.55);
+  color: #f2e7c9;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+.harbor-icon-btn:hover,
+.harbor-icon-btn:focus-visible {
+  background: rgba(20, 60, 70, 0.8);
+}
+.harbor-icon-btn:focus-visible,
+.harbor-sail:focus-visible,
+.harbor-secondary-btn:focus-visible,
+.harbor-nav-btn:focus-visible {
+  outline: 2px solid #e9cf8a;
+  outline-offset: 2px;
+}
+.harbor-menu-btn {
+  font-family: var(--p8-font-ui);
+  font-size: 13px;
+  padding: 8px 12px;
+}
+
+/* ===== title ===== */
+.harbor-title {
+  position: absolute;
+  top: 7dvh;
+  left: 9%;
+  z-index: 5;
+  color: #f4e9cc;
+  text-shadow: 0 2px 14px rgba(6, 20, 26, 0.7), 0 1px 3px rgba(6, 20, 26, 0.9);
+}
+.harbor-rose {
+  width: 44px;
+  height: 44px;
+  opacity: 0.85;
+  margin-bottom: 6px;
+}
+.harbor-wordmark {
+  font-family: var(--p8-font-world);
+  font-size: clamp(75px, min(14vw, 20dvh), 180px);
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: 0.04em;
+  margin: 0;
+}
+.harbor-subtitle {
+  font-family: var(--p8-font-world);
+  font-size: clamp(14px, 1.55vw, 24px);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #e9cf8a;
+  margin: 10px 0 0;
+  border-top: 1px solid rgba(201, 162, 74, 0.55);
+  padding-top: 10px;
+}
+
+/* ===== actions ===== */
+.harbor-actions {
+  position: absolute;
+  left: 9%;
+  bottom: max(28px, env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  z-index: 5;
+}
+
+.harbor-sail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-height: 56px;
+  padding: 14px 40px;
+  border: 1px solid #8a6a2a;
+  border-bottom: 4px solid #6e521e;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ecc76b, #c99a3a);
+  color: #2a1c08;
+  font-family: var(--p8-font-world);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  box-shadow:
+    0 0 22px rgba(236, 199, 107, 0.45),
+    0 4px 14px rgba(6, 20, 26, 0.55);
+  text-shadow: 0 1px 0 rgba(255, 240, 200, 0.6);
+  transition: box-shadow 200ms ease, transform 120ms ease;
+}
+.harbor-sail:hover {
+  box-shadow:
+    0 0 34px rgba(236, 199, 107, 0.65),
+    0 4px 14px rgba(6, 20, 26, 0.55);
+}
+.harbor-sail:active {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+.harbor-sail-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.harbor-sail-sub {
+  font-family: var(--p8-font-ui);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.harbor-secondary,
+.harbor-footer {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.harbor-footer {
+  border-top: 1px solid rgba(201, 162, 74, 0.35);
+  padding-top: 12px;
+}
+
+/* The adapter's default wallet chrome (purple gradient) clashes with the
+   poster — restyle it as another quiet harbour button. */
+.harbor-root .harbor-footer .wallet-adapter-button.wallet-adapter-button-trigger {
+  background: #113945;
+  color: #f0e3bd;
+  border: 1px solid #c9a24a80;
+  font: inherit;
+  font-family: var(--p8-font-ui);
+  font-size: 14px;
+  height: 44px;
+  padding: 0 14px;
+}
+
+.harbor-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: none;
+  border-bottom: 2px solid rgba(201, 162, 74, 0.5);
+  border-radius: 6px;
+  background: rgba(8, 26, 34, 0.55);
+  color: #f0e3bd;
+  font-family: var(--p8-font-ui);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+.harbor-secondary-btn:hover {
+  background: rgba(20, 60, 70, 0.75);
+  border-bottom-color: #e9cf8a;
+}
+
+/* ===== menu dialog ===== */
+.harbor-dialog {
+  margin: auto;
+  border: 1px solid rgba(201, 162, 74, 0.6);
+  border-radius: 10px;
+  background: var(--p8-vellum, #efe3c2);
+  color: var(--p8-ink-text, #241a10);
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(80dvh, 700px);
+  overflow-y: auto;
+  padding: 0;
+  box-shadow: 0 20px 60px rgba(4, 14, 18, 0.6);
+}
+.harbor-dialog::backdrop {
+  background: rgba(6, 18, 24, 0.55);
+  backdrop-filter: blur(2px);
+}
+.harbor-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px 8px;
+}
+.harbor-dialog-head h2 {
+  font-family: var(--p8-font-world);
+  font-size: 24px;
+  margin: 0;
+}
+.harbor-dialog-head .harbor-icon-btn {
+  background: rgba(36, 26, 16, 0.08);
+  color: #241a10;
+}
+.harbor-dialog-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 20px 12px;
+}
+.harbor-nav-btn {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: none;
+  border-bottom: 1px solid rgba(120, 90, 40, 0.25);
+  background: transparent;
+  color: #241a10;
+  font-family: var(--p8-font-ui);
+  font-size: 16px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.harbor-nav-btn:hover {
+  background: rgba(120, 90, 40, 0.12);
+}
+.harbor-dialog-lobbies {
+  border-top: 1px solid rgba(120, 90, 40, 0.3);
+  padding: 12px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ===== phones ===== */
+@media (orientation: portrait) {
+  .harbor-title {
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    /* Clear of the top-right buttons row on every phone. */
+    top: calc(68px + env(safe-area-inset-top, 0px));
+    width: 92%;
+  }
+  .harbor-rose {
+    display: none;
+  }
+  .harbor-wordmark {
+    font-size: clamp(56px, 20vw, 120px);
+  }
+  .harbor-subtitle {
+    font-size: clamp(11px, 3.4vw, 16px);
+    white-space: nowrap;
+  }
+  .harbor-actions {
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(420px, 94%);
+    align-items: stretch;
+    gap: 8px;
+    bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  }
+  .harbor-sail {
+    padding: 12px 20px;
+    font-size: 20px;
+  }
+  /* Two buttons per row, never wrapping even at 320px. */
+  .harbor-secondary,
+  .harbor-footer {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  .harbor-secondary-btn {
+    justify-content: center;
+    padding: 8px 6px;
+    font-size: 13px;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+  /* The wallet button shares the second row's grid cell. */
+  .harbor-footer .wallet-adapter-button,
+  .harbor-footer button:not(.harbor-secondary-btn) {
+    min-height: 44px;
+    font-size: 13px;
+    padding: 8px 6px;
+    justify-content: center;
+  }
+}
+
+/* Compact landscape: the title shrinks so it never meets the buttons row. */
+@media (orientation: landscape) and (max-height: 630px) {
+  .harbor-rose {
+    display: none;
+  }
+  .harbor-title {
+    top: max(12px, env(safe-area-inset-top, 0px));
+  }
+  .harbor-wordmark {
+    font-size: clamp(48px, 10dvh, 84px);
+  }
+  .harbor-subtitle {
+    font-size: 12px;
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+  .harbor-sail {
+    padding: 10px 24px;
+    font-size: 18px;
+  }
+}
+
+/* Tiny screens: let the layout scroll rather than clip. Compact rules keep
+   the footer rows inside the smallest landscape and 320x568 portrait. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .harbor-root {
+    min-height: max(100dvh, 340px);
+  }
+  .harbor-title .harbor-wordmark {
+    font-size: 48px;
+  }
+  .harbor-actions {
+    gap: 5px;
+    bottom: max(9px, env(safe-area-inset-bottom, 0px));
+  }
+  .harbor-footer {
+    padding-top: 5px;
+    margin-top: 0;
+  }
+  .harbor-sail {
+    padding: 5px 12px;
+    gap: 2px;
+    font-size: 18px;
+  }
+  .harbor-subtitle {
+    padding-top: 5px;
+    margin-top: 4px;
+  }
+}
+
+/* Short portrait: keep the whole title + CTA stack reachable above the fold. */
+@media (orientation: portrait) and (max-height: 670px) {
+  .harbor-root {
+    min-height: max(100dvh, 545px);
+  }
+  .harbor-title .harbor-wordmark {
+    font-size: 50px;
+  }
+  .harbor-actions {
+    gap: 5px;
+    bottom: max(9px, env(safe-area-inset-bottom, 0px));
+  }
+  .harbor-footer {
+    padding-top: 5px;
+    margin-top: 0;
+  }
+  .harbor-sail {
+    padding: 5px 12px;
+    gap: 2px;
+    font-size: 18px;
+  }
+  .harbor-subtitle {
+    padding-top: 5px;
+    margin-top: 4px;
+  }
+}
+
+/* Captain's Log page inside the harbor dialog. */
+.harbor-log {
+  padding: 4px 20px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.harbor-log h3 {
+  font-family: var(--p8-font-world);
+  font-size: 17px;
+  margin: 0 0 4px;
+}
+.harbor-log p {
+  font-family: var(--p8-font-ui);
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 0;
+}
+.harbor-log a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(120, 90, 40, 0.6);
+}
+.camera-control-note {
+  font-size: 12px;
+  opacity: 0.7;
+  letter-spacing: 0.06em;
+}

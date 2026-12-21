@@ -1,5 +1,13 @@
 import Link from "next/link";
+import { Connection } from "@solana/web3.js";
 import { SOLANA_CONFIG } from "@/utils/constants";
+import {
+  RECORDED_CALLBACK_URL,
+  REQUEST_SIGNATURE,
+  VRF_DEBUG_SETTLE_URL,
+} from "@/lib/weatherProof";
+import { inspectWeatherReceipt } from "@/lib/server/weatherReceipt.mjs";
+import idl from "../../public/idl/pir8_game.json";
 
 interface ProofState {
   recentSignatures: Array<{ signature: string; slot: number; blockTime: number | null; err: unknown }>;
@@ -9,13 +17,12 @@ interface ProofState {
 
 const PROGRAM_ID = SOLANA_CONFIG.PROGRAM_ID;
 const NETWORK = SOLANA_CONFIG.NETWORK;
-const HELIUS_RPC = SOLANA_CONFIG.RPC_URL || "";
 const FALLBACK_RPC = "https://api.devnet.solana.com";
-const rpcUrl = HELIUS_RPC || FALLBACK_RPC;
+const rpcUrl = FALLBACK_RPC;
 
 async function fetchRecentSignatures(): Promise<ProofState> {
   const empty: ProofState = { recentSignatures: [], rpcError: null, rpcUrl };
-  if (NETWORK !== "devnet" && NETWORK !== "testnet") {
+  if (NETWORK !== "devnet") {
     return { ...empty, rpcError: `This deployment targets ${NETWORK}, not devnet.` };
   }
   try {
@@ -46,9 +53,8 @@ async function fetchRecentSignatures(): Promise<ProofState> {
       rpcError: null,
       recentSignatures: (json.result || []).slice(0, 5),
     };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "unknown error";
-    return { ...empty, rpcError: `Could not reach the devnet RPC (${message}).` };
+  } catch {
+    return { ...empty, rpcError: "public devnet RPC unreachable." };
   }
 }
 
@@ -60,10 +66,76 @@ function solscanUrl(signature: string) {
   return `https://solscan.io/tx/${signature}?cluster=devnet`;
 }
 
+function accountUrl(address: string) {
+  return `https://explorer.solana.com/address/${address}?cluster=devnet`;
+}
+
+const REQUEST_BASE58 = /^[1-9A-HJ-NP-Za-km-z]{64,88}$/;
+
+/** Server-side inspection of one finalized devnet request via the shared
+ *  receipt logic — public RPC only, read-only, no signing. */
+async function readWeather(signature: string) {
+  if (NETWORK !== "devnet" || PROGRAM_ID !== idl.address) return null;
+  try {
+    // The local web3 ambient shim only types the commitment-argument
+    // constructor; the runtime accepts a full ConnectionConfig.
+    const ConfiguredConnection = Connection as unknown as new (
+      endpoint: string,
+      config: {
+        commitment: "finalized";
+        disableRetryOnRateLimit: boolean;
+        fetch: (url: string | URL, options?: RequestInit) => Promise<Response>;
+      },
+    ) => Connection;
+    const rpc = new ConfiguredConnection(FALLBACK_RPC, {
+      commitment: "finalized",
+      disableRetryOnRateLimit: true,
+      fetch: (url, options) =>
+        fetch(url, {
+          ...options,
+          cache: "no-store",
+          signal: AbortSignal.timeout(8000),
+        }),
+    });
+    return await inspectWeatherReceipt(rpc, signature, idl);
+  } catch {
+    return null;
+  }
+}
+
 export const dynamic = "force-dynamic";
 
-export default async function ProofPage() {
-  const proof = await fetchRecentSignatures();
+export default async function ProofPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ request?: string | string[] }>;
+}) {
+  const { request } = await searchParams;
+  const signature =
+    request === undefined
+      ? REQUEST_SIGNATURE
+      : typeof request === "string"
+        ? request
+        : "";
+  const [proof, receipt] = await Promise.all([
+    fetchRecentSignatures(),
+    readWeather(signature),
+  ]);
+  // The .mjs inspector returns untyped data; name the delivery shape once.
+  const delivery =
+    receipt &&
+    receipt.status === "fulfilled" &&
+    "delivery" in receipt &&
+    receipt.delivery
+      ? (receipt.delivery as {
+          weather: string;
+          duration: number;
+          unit: string;
+          outcome: string;
+          signature: string;
+          slot: number;
+        })
+      : null;
   const programExplorer = `https://explorer.solana.com/address/${PROGRAM_ID}?cluster=devnet`;
 
   return (
@@ -78,10 +150,111 @@ export default async function ProofPage() {
     >
       <div style={{ maxWidth: 720, margin: "0 auto" }}>
         <div style={{ letterSpacing: "0.25em", fontSize: 12, color: "#9a7b3f" }}>PIR8 · SOLANA DEVNET PROOF</div>
-        <h1 style={{ fontSize: 30, margin: "8px 0 4px" }}>On-chain evidence</h1>
+        <h1 style={{ fontSize: 30, margin: "8px 0 4px" }}>Weather on Solana devnet</h1>
         <p style={{ color: "#b8ab8a", margin: "0 0 24px" }}>
-          What runs on Solana devnet today, what runs off-chain, and where to verify each claim yourself.
+          Check the request, the oracle callback and the game they belong to. No wallet required.
         </p>
+
+        <section style={{ border: "1px solid #2a4a44", borderRadius: 10, padding: 18, marginBottom: 18 }}>
+          <h2 style={{ fontSize: 18, margin: "0 0 8px" }}>MagicBlock VRF weather</h2>
+          <p style={{ margin: "0 0 10px", fontSize: 14, color: "#b8ab8a" }}>
+            Blackwater is scripted practice. This receipt is from a separate on-chain game.
+          </p>
+          {signature === REQUEST_SIGNATURE && (
+            <p style={{ margin: "0 0 10px", fontSize: 14, color: "#b8ab8a" }}>
+              Game 808343882 · Casual · December 21, 2026 — the callback wrote weather to a waiting
+              game. It does not demonstrate a Voyage payout.
+            </p>
+          )}
+          {REQUEST_BASE58.test(signature) ? (
+            <p style={{ margin: "0 0 10px", fontSize: 13, wordBreak: "break-all" }}>
+              <a href={explorerUrl(signature)} style={{ color: "#4fb8a8" }} rel="noreferrer noopener" target="_blank">
+                1. Inspect request
+              </a>
+            </p>
+          ) : null}
+          {receipt === null ? (
+            <>
+              <p style={{ color: "#d6a24f", fontSize: 14, margin: "0 0 10px" }}>
+                Could not verify this request on finalized Solana devnet. Check the signature or try
+                again.
+              </p>
+              {signature === REQUEST_SIGNATURE && (
+                <p style={{ margin: "0 0 10px", fontSize: 13 }}>
+                  <a href={RECORDED_CALLBACK_URL} style={{ color: "#4fb8a8" }} rel="noreferrer noopener" target="_blank">
+                    Open recorded callback on Explorer (live check unavailable)
+                  </a>
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <p style={{ margin: "0 0 6px", fontSize: 14, color: "#b8ab8a" }}>
+                Request at slot {receipt.slot} ·{" "}
+                {receipt.priority ? "high" : "standard"} priority
+              </p>
+              <p style={{ margin: "0 0 6px", fontSize: 13, wordBreak: "break-all" }}>
+                game{" "}
+                <a href={accountUrl(receipt.game)} style={{ color: "#8fd6c2" }} rel="noreferrer noopener" target="_blank">
+                  {receipt.game}
+                </a>
+                {" · "}tracker{" "}
+                <a href={accountUrl(receipt.tracker)} style={{ color: "#8fd6c2" }} rel="noreferrer noopener" target="_blank">
+                  {receipt.tracker}
+                </a>
+              </p>
+              <p style={{ margin: "0 0 10px", fontSize: 14, color: "#b8ab8a" }}>
+                Tracker at slot {receipt.observedSlot}: {receipt.requests} request(s),{" "}
+                {receipt.settlements} settlement(s), including manual actions.
+              </p>
+              {delivery ? (
+                <p style={{ margin: "0 0 10px", fontSize: 14 }}>
+                  <strong style={{ color: "#7fc98f" }}>Verified oracle callback</strong>{" "}
+                  {delivery.weather} for {delivery.duration}{" "}
+                  {delivery.unit} ({delivery.outcome}) —{" "}
+                  <a href={explorerUrl(delivery.signature)} style={{ color: "#4fb8a8" }} rel="noreferrer noopener" target="_blank">
+                    2. Inspect callback at slot {delivery.slot}
+                  </a>
+                </p>
+              ) : receipt.status === "pending" ? (
+                <p style={{ margin: "0 0 10px", fontSize: 14, color: "#b8ab8a" }}>
+                  Request accepted. No settlement recorded. The tracker cannot tell whether the
+                  oracle still has it queued.
+                </p>
+              ) : receipt.status === "multiple-requests" ? (
+                <p style={{ margin: "0 0 10px", fontSize: 14, color: "#b8ab8a" }}>
+                  Multiple requests: this inspector cannot certify a single attempt.
+                </p>
+              ) : (
+                <p style={{ margin: "0 0 10px", fontSize: 14, color: "#b8ab8a" }}>
+                  Settlement source unverified. A manual settlement is not an oracle callback.
+                </p>
+              )}
+            </>
+          )}
+          <ul style={{ margin: 0, paddingLeft: 20, fontSize: 14, lineHeight: 1.8, color: "#b8ab8a" }}>
+            <li>
+              <a href={VRF_DEBUG_SETTLE_URL} style={{ color: "#4fb8a8" }} rel="noreferrer noopener" target="_blank">
+                Manual comparison from another game (not VRF)
+              </a>{" "}
+              — dev tooling that applied fog by hand; the inspector above will not certify it as an
+              oracle callback.
+            </li>
+            <li>
+              <Link href="/?voyage=blackwater" style={{ color: "#4fb8a8" }}>
+                Play scripted Blackwater
+              </Link>{" "}
+              — practice mode stays off-chain; nothing here claims otherwise.
+            </li>
+          </ul>
+          {request !== undefined && (
+            <p style={{ margin: "10px 0 0", fontSize: 13 }}>
+              <Link href="/proof" style={{ color: "#4fb8a8" }}>
+                Inspect the default devnet request
+              </Link>
+            </p>
+          )}
+        </section>
 
         <section style={{ border: "1px solid #2a4a44", borderRadius: 10, padding: 18, marginBottom: 18 }}>
           <h2 style={{ fontSize: 18, margin: "0 0 8px" }}>Canonical program</h2>
@@ -179,12 +352,21 @@ export default async function ProofPage() {
         </section>
 
         <section style={{ border: "1px solid #2a4a44", borderRadius: 10, padding: 18, marginBottom: 18 }}>
-          <h2 style={{ fontSize: 18, margin: "0 0 8px" }}>Judge path: create a verifiable transaction</h2>
+          <h2 style={{ fontSize: 18, margin: "0 0 8px" }}>How to check the logs</h2>
           <ol style={{ margin: 0, paddingLeft: 20, fontSize: 14, lineHeight: 1.8, color: "#b8ab8a" }}>
-            <li>Open the app and connect a Phantom/Solflare wallet (devnet airdrop funds if needed).</li>
-            <li>Start an on-chain battle from the challenge flow.</li>
-            <li>Make one move. The move is submitted to the program above and lands on devnet.</li>
-            <li>Return here — the newest signature appears under “Recent program transactions” with links.</li>
+            <li>
+              Open the request and find{" "}
+              <code style={{ color: "#8fd6c2" }}>RequestWeatherRandomness</code> and a successful call
+              to the MagicBlock VRF program.
+            </li>
+            <li>
+              In the separate callback transaction, find{" "}
+              <code style={{ color: "#8fd6c2" }}>CallbackWeatherRandomness</code> and{" "}
+              <code style={{ color: "#8fd6c2" }}>Weather settled</code> or{" "}
+              <code style={{ color: "#8fd6c2" }}>Weather queued</code>. Ignore failed transactions and{" "}
+              <code style={{ color: "#8fd6c2" }}>DebugSettleWeather</code>.
+            </li>
+            <li>Compare the game and weather tracker addresses in both transactions.</li>
           </ol>
         </section>
 

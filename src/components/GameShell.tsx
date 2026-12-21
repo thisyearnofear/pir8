@@ -5,8 +5,11 @@ import {
   useEffect,
   useMemo,
   useCallback,
+  useRef,
 } from "react";
+import { useSearchParams } from "next/navigation";
 import { markGameShellMounted } from "@/lib/startupDiagnostics";
+import { isValidBlackwaterDay } from "@/lib/blackwater";
 import { useSafeWallet } from "@/components/SafeWalletProvider";
 import { 
   useAIBattleState, 
@@ -28,6 +31,7 @@ import {
 import AIBattleErrorBoundary from "@/components/AIBattleErrorBoundary";
 import AIBattleControls from "@/components/AIBattleControls";
 import { Ship } from "@/types/game";
+import { Icon } from "@/components/ui/Icon";
 import { GameBalance } from "@/lib/gameBalance";
 import PracticeModeBanner from "@/components/modals/PracticeModeBanner";
 import GameHeader from "@/components/GameHeader";
@@ -40,7 +44,8 @@ import { useEntryController } from "@/hooks/useEntryController";
 import { useSpectatorController } from "@/hooks/useSpectatorController";
 import { useChallengeController } from "@/hooks/useChallengeController";
 import { useNotificationController } from "@/hooks/useNotificationController";
-import { useOnChainActions } from "@/store/gameStore";
+import { useOnChainActions, usePirateGameStore } from "@/store/gameStore";
+import { useMatchSound } from "@/hooks/useMatchSound";
 import { ModalLayer } from "@/components/ModalLayer";
 import { NotificationLayer } from "@/components/NotificationLayer";
 
@@ -60,6 +65,7 @@ export default function GameShell() {
   } = useActionState();
   const { 
     startPracticeGame, 
+    startBlackwater,
     makePracticeMove, 
     makePracticeAttack, 
     makePracticeClaim, 
@@ -143,7 +149,9 @@ export default function GameShell() {
     openSocialModal,
     closeSocialModal,
   } = useChallengeController({
-    gameState,
+    // Scenarios own their outcome/share — generic viral achievements are
+    // never enqueued on a scripted chart.
+    gameState: gameState?.scenario ? null : gameState,
     currentPlayer: getCurrentPlayer(),
     isPracticeMode,
     handleGameEvent,
@@ -158,6 +166,11 @@ export default function GameShell() {
     }
     return publicKey?.toString();
   }, [gameState?.players, publicKey, isPracticeMode]);
+
+  // Match audio lives above the responsive split: one AudioContext, unlocked
+  // by the first real gesture, silent for spectators/AI-only seats.
+  const scannedCoordinates = usePirateGameStore((s) => s.scannedCoordinates);
+  useMatchSound(gameState, getCurrentPlayerKey, scannedCoordinates);
 
   const privacySim = usePrivacySimulation({ enabled: isPracticeMode });
   const { updateLeakage } = privacySim;
@@ -234,6 +247,130 @@ export default function GameShell() {
     exitPracticeMode();
     handleStartPractice("pirate");
   }, [exitPracticeMode, handleStartPractice]);
+
+  // Battle of Blackwater: deal the scenario inside this GameShell. Also
+  // honours a valid incoming ?voyage=blackwater[&day=YYYY-MM-DD] link once —
+  // exiting the match never re-enters it on a remount.
+  const handleStartBlackwater = useCallback(
+    (day?: string) => {
+      if (day && !isValidBlackwaterDay(day)) {
+        handleGameError(new Error(`Unknown voyage day: ${day}`), "chart");
+        return;
+      }
+      // No exitPracticeMode() here: scenario saves are skipped, so the
+      // player's ordinary skirmish save survives underneath the voyage.
+      startBlackwater(day);
+    },
+    [startBlackwater, handleGameError],
+  );
+
+  const searchParams = useSearchParams();
+  const voyageHandledRef = useRef(false);
+  useEffect(() => {
+    if (voyageHandledRef.current) return;
+    if (searchParams.get("voyage") !== "blackwater") return;
+    // Consume the link before checking state so a provider remount after
+    // the match (or a later exit) cannot re-launch it.
+    voyageHandledRef.current = true;
+    const dayParam = searchParams.get("day");
+    if (dayParam === "") {
+      // An empty `day=` is malformed, not canonical — refuse the voyage.
+      handleGameError(new Error("Unknown voyage day"), "chart");
+      return;
+    }
+    const day = dayParam ?? undefined;
+    // Strip only the voyage params, preserving anything else on the URL.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("voyage");
+    url.searchParams.delete("day");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    if (day && !isValidBlackwaterDay(day)) {
+      handleGameError(new Error(`Unknown voyage day: ${day}`), "chart");
+      return;
+    }
+    // Never hijack a match already in progress.
+    if (gameState) return;
+    startBlackwater(day);
+  }, [searchParams, gameState, startBlackwater, handleGameError]);
+
+  // Scenario endings stay inside the scenario: Play again deals the same
+  // day's chart, and returning to harbor exits practice cleanly.
+  const isScenario = gameState?.scenario?.id === "blackwater";
+  // An active rules-v2 match is the whole table: hide the page header and
+  // practice banner so nothing covers the chart.
+  const isVoyageActive =
+    !!gameState &&
+    gameState.rulesVersion === 2 &&
+    gameState.gameStatus === "active";
+  const onVictoryNewGame = isScenario
+    ? () => {
+        startBlackwater(gameState?.scenario?.day);
+      }
+    : handleNewGame;
+  const onVictoryReturnToLobby = isScenario
+    ? exitPracticeMode
+    : handleReturnToLobby;
+
+  // v2 matches take the whole table: no banner, no fixed privacy/AI panels —
+  // the diagnostics fold into a disclosure inside the logbook instead.
+  const practiceTools =
+    isPracticeMode && !isAIvsAIMode ? (
+      <span className="inline-flex flex-col items-stretch gap-2">
+        <span className="inline-flex items-center gap-2">
+          <button
+            onClick={(e) => {
+              // The dossier opens over the logbook — close it first.
+              e.currentTarget.closest("dialog")?.close();
+              privacySim.showDossier();
+            }}
+            aria-label="Open practice dossier"
+            title="Practice dossier"
+            className="rounded border border-[var(--p8-brass-line)] bg-[var(--p8-deep)] p-2 text-[var(--p8-vellum-dim)] hover:border-[var(--p8-brass)] hover:text-[var(--p8-vellum)]"
+          >
+            <Icon name="log" size={14} />
+          </button>
+          <button
+            onClick={exitPracticeMode}
+            className="rounded border border-[var(--p8-brass-line)] bg-[var(--p8-deep)] px-3 py-2 text-[11px] uppercase tracking-wide text-[var(--p8-vellum)] hover:border-[var(--p8-brass)]"
+          >
+            Exit practice
+          </button>
+        </span>
+        {gameState?.rulesVersion === 2 && !gameState?.scenario && (
+          <details className="voyage-diagnostics">
+            <summary aria-label="Practice diagnostics">
+              Diagnostics
+            </summary>
+            <div className="mt-2 space-y-2">
+              {privacySim.leakageReport && (
+                <LeakageMeter
+                  report={privacySim.leakageReport}
+                  isGhostFleetActive={
+                    privacySim.ghostFleetStatus?.isActive || false
+                  }
+                  ghostFleetCharges={
+                    privacySim.ghostFleetStatus?.chargesRemaining || 0
+                  }
+                  isExpanded={expandedPanel === "leakage"}
+                  onToggle={() =>
+                    setExpandedPanel(
+                      expandedPanel === "leakage" ? null : "leakage",
+                    )
+                  }
+                />
+              )}
+              <AIStreamPanel
+                history={aiReasoningHistory}
+                isExpanded={expandedPanel === "ai"}
+                onToggle={() =>
+                  setExpandedPanel(expandedPanel === "ai" ? null : "ai")
+                }
+              />
+            </div>
+          </details>
+        )}
+      </span>
+    ) : undefined;
 
   useIncomingChallenge({
     handledIncomingChallenge,
@@ -445,6 +582,10 @@ export default function GameShell() {
         break;
       }
       case "collect": {
+        if (gameState.rulesVersion === 2) {
+          handleGameEvent("💎 Routes pay at round's end — no need to collect");
+          break;
+        }
         const collectSuccess = await handleCollectResources();
         if (collectSuccess) {
           handleGameEvent("💎 Resources collected!");
@@ -526,9 +667,13 @@ export default function GameShell() {
   return (
     <ErrorBoundary>
       <ModalLayer
-        showOnboarding={showOnboarding}
+        // Clean-link direct joins (e.g. ?voyage=blackwater) must not sit
+        // under the onboarding modal.
+        // First-run modal stays off the harbor title, scenarios and AI watch;
+        // it belongs over a real practice board only.
+        showOnboarding={showOnboarding && !!gameState && !isScenario && !isAIvsAIMode}
         onDismissOnboarding={dismissOnboarding}
-        currentViralEvent={viralSystem.currentEvent}
+        currentViralEvent={isScenario ? null : viralSystem.currentEvent}
         onViralShare={handleViralShare}
         onDismissViralEvent={viralSystem.dismissCurrentEvent}
         isPracticeMode={isPracticeMode}
@@ -558,7 +703,9 @@ export default function GameShell() {
         onClearMessage={() => setMessage(null)}
       />
 
-      {(isPracticeMode || isAIvsAIMode) && (
+      {/* Fixed privacy/AI overlays stay off the v2 table — the same panels
+          live behind a disclosure in the logbook (practiceTools above). */}
+      {(isPracticeMode || isAIvsAIMode) && !isScenario && !isVoyageActive && (
         <div className="fixed top-20 right-4 z-privacy-panel w-80 space-y-3">
           {privacySim.leakageReport && (
             <LeakageMeter
@@ -597,7 +744,7 @@ export default function GameShell() {
         />
       )}
 
-      {isPracticeMode && !isAIvsAIMode && (
+      {isPracticeMode && !isAIvsAIMode && !isVoyageActive && !isScenario && (
         <PracticeModeBanner
           onExit={exitPracticeMode}
           onShowDossier={privacySim.showDossier}
@@ -611,18 +758,24 @@ export default function GameShell() {
         />
       )}
 
-      <ManualSyncButton />
+      {!isPracticeMode && <ManualSyncButton />}
 
-      {process.env.NODE_ENV !== "production" && <GameSyncStatus />}
+      {process.env.NODE_ENV !== "production" && !isPracticeMode && (
+        <GameSyncStatus />
+      )}
 
       <div className="min-h-screen bg-gradient-to-b from-slate-900 to-slate-800 text-white">
-        <div className="container mx-auto px-4 py-6">
-          <GameHeader
-            onSpectatorMode={openSpectatorMode}
-            onOpenReferral={() => openSocialModal("referral")}
-            onOpenLeaderboard={() => openSocialModal("leaderboard")}
-            playerCount={gameState?.players?.length}
-          />
+        <div className={!gameState || isVoyageActive || isScenario ? "" : "container mx-auto px-4 py-6"}>
+          {/* The page header stays hidden while a scenario owns the table —
+              including its completed result screen, and on the harbor title. */}
+          {gameState && !isVoyageActive && !isScenario && (
+            <GameHeader
+              onSpectatorMode={openSpectatorMode}
+              onOpenReferral={() => openSocialModal("referral")}
+              onOpenLeaderboard={() => openSocialModal("leaderboard")}
+              playerCount={gameState?.players?.length}
+            />
+          )}
 
           {gameState ? (
             <GameProvider wallet={wallet}>
@@ -633,10 +786,11 @@ export default function GameShell() {
                     onShipAction={handleShipAction}
                     onShipClick={handleShipClick}
                     onCellSelect={handleCellSelect}
-                    onNewGame={handleNewGame}
-                    onReturnToLobby={handleReturnToLobby}
+                    onNewGame={onVictoryNewGame}
+                    onReturnToLobby={onVictoryReturnToLobby}
                     onOpenLeaderboard={() => openSocialModal("leaderboard")}
                     onOpenReferral={() => openSocialModal("referral")}
+                    practiceTools={practiceTools}
                   />
                 </AIBattleErrorBoundary>
               ) : (
@@ -645,10 +799,11 @@ export default function GameShell() {
                   onShipAction={handleShipAction}
                   onShipClick={handleShipClick}
                   onCellSelect={handleCellSelect}
-                  onNewGame={handleNewGame}
-                  onReturnToLobby={handleReturnToLobby}
+                  onNewGame={onVictoryNewGame}
+                  onReturnToLobby={onVictoryReturnToLobby}
                   onOpenLeaderboard={() => openSocialModal("leaderboard")}
                   onOpenReferral={() => openSocialModal("referral")}
+                  practiceTools={practiceTools}
                 />
               )}
             </GameProvider>
@@ -661,6 +816,9 @@ export default function GameShell() {
               onSpectatorMode={openSpectatorMode}
               onAIBattle={openAIBattleModal}
               onInstantWatch={handleInstantWatch}
+              onStartBlackwater={handleStartBlackwater}
+              onOpenReferral={() => openSocialModal("referral")}
+              onOpenLeaderboard={() => openSocialModal("leaderboard")}
             />
           )}
         </div>

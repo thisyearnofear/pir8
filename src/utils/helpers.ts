@@ -5,6 +5,7 @@
 
 import { GameState, Player, TerritoryCellType } from "../types/game";
 import { PirateGameManager } from "../lib/pirateGameEngine";
+import { isVoyageMode, voyageIntercepts, voyageQueuedWeather, weatherFromChain } from "../lib/engine/weather";
 import { GAME_CONFIG } from "./constants";
 
 const DEFAULT_MAP_SIZE = GAME_CONFIG.MAP_SIZE;
@@ -136,7 +137,8 @@ export function mapOnChainToLocal(onChain: any, gameId: string): GameState {
   const rawStatus = onChain.status ? Object.keys(onChain.status)[0] : "waiting";
   const statusKey = (rawStatus || "waiting").toLowerCase();
 
-  const rawMode = getEnumKey(onChain?.mode);
+  const voyage = isVoyageMode(onChain?.mode);
+  const rawMode = voyage ? "voyage" : getEnumKey(onChain?.mode);
   let gameMode = "Casual";
   if (rawMode.toLowerCase() === "competitive") gameMode = "Competitive";
   if (
@@ -148,11 +150,23 @@ export function mapOnChainToLocal(onChain: any, gameId: string): GameState {
   return {
     gameId,
     gameMode: gameMode as any,
+    rulesVersion: voyage ? (2 as const) : undefined,
+    queuedWeather: voyage ? voyageQueuedWeather(onChain?.mode) : undefined,
+    intercepts: voyage
+      ? voyageIntercepts(
+          onChain?.mode,
+          mappedPlayers.map((p) => p.publicKey),
+        )
+      : undefined,
     players: mappedPlayers,
     gameStatus: statusKey as "waiting" | "active" | "completed",
     currentPlayerIndex: onChain.currentPlayerIndex || 0,
     turnNumber: onChain.turnNumber || 0,
     gameMap: mapTerritoryMap(onChain),
+    globalWeather: weatherFromChain(
+      onChain?.weatherType,
+      Number(onChain?.weatherDuration) || 0,
+    ),
     currentPhase: "combat", // Standardized phase
     eventLog: [],
     pendingActions: [],

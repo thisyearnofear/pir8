@@ -2,10 +2,12 @@ import type { Metadata, Viewport } from 'next'
 import { Inter, JetBrains_Mono, IM_Fell_English } from 'next/font/google'
 import './globals.css'
 import '@/styles/design-tokens.css'
+import '@/styles/harbor.css'
 import '@/styles/MusicPlayer.css'
 import '@solana/wallet-adapter-react-ui/styles.css'
 import { SafeWalletProvider } from '@/components/SafeWalletProvider'
 import { ResponsiveProvider } from '@/contexts/ResponsiveContext'
+import { StartupDiagnostics } from '@/lib/startupDiagnostics'
 
 // Three type registers — see DESIGN.md §3.
 // interface / instrument / world
@@ -115,6 +117,9 @@ export default function RootLayout({
             SETTING SAIL…
           </div>
         </div>
+        {/* Outside SafeWalletProvider so direct loads of /proof or /blitz —
+            which never mount the wallet UI — still clear the boot splash. */}
+        <StartupDiagnostics />
         <SafeWalletProvider>
           <ResponsiveProvider>
             <div className="min-h-screen bg-[var(--p8-ink)] text-[var(--p8-vellum)]">

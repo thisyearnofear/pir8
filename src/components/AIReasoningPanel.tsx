@@ -15,6 +15,7 @@ interface AIReasoningPanelProps {
 const ACTION_ICONS: Record<AIOption["type"], IconName> = {
   claim_territory: "claim",
   attack: "attack",
+  intercept_route: "target",
   move_ship: "move",
   build_ship: "build",
   pass: "close",
@@ -377,6 +378,7 @@ const formatActionType = (type: AIOption["type"]): string => {
   const formats: Record<AIOption["type"], string> = {
     claim_territory: "Claim Territory",
     attack: "Attack",
+    intercept_route: "Intercept Route",
     move_ship: "Move Ship",
     build_ship: "Build Ship",
     pass: "Pass Turn",

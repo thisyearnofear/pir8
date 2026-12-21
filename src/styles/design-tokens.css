@@ -135,6 +135,9 @@
   gap: 0;
   width: 100%;
   height: 100%;
+  /* In strategic pitch the board box is a rect, not a square — the DOM grid
+     must fill it so hit cells stay affine with the tilted sea. */
+  aspect-ratio: auto;
 }
 
 .chart-mode .game-grid::before {
@@ -156,6 +159,13 @@
   background: transparent;
   border-color: transparent;
   box-shadow: none;
+}
+
+/* The flat-mode diagonal glyphs would float over the 3D relief — drop the
+   pseudo-element art only; the text mark stays (information, not scenery). */
+.chart-mode .territory-token::before,
+.chart-mode .territory-token::after {
+  display: none;
 }
 
 .chart-mode .territory-token-mark {
@@ -469,4 +479,676 @@
 }
 @media (max-width: 767px) {
   .p8-stow-md { display: none !important; }
+}
+
+/* ==========================================================================
+   The living miniature sea (plans/miniature-sea.md) — rules v2 only.
+   A daylight, painterly ocean fills the table; ivory/ink controls float in
+   a fixed helm above and a fixed orders console below. The board never
+   resizes between decisions.
+   ========================================================================== */
+
+.voyage-table {
+  position: relative;
+  isolation: isolate;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--p8-ink);
+  /* Pale turquoise shelving into maritime blue — sunlit, not neon. */
+  background:
+    radial-gradient(
+      120% 70% at 78% 8%,
+      color-mix(in srgb, #f4e9c8 26%, transparent) 0%,
+      transparent 55%
+    ),
+    linear-gradient(168deg, #8fd4cf 0%, #4fa3a8 38%, #1f5f74 74%, #123f52 100%);
+}
+
+/* A quiet compass rose in the margin — scenery, not information. */
+.voyage-table::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    repeating-radial-gradient(
+      circle at 88% 86%,
+      transparent 0,
+      transparent 34px,
+      color-mix(in srgb, #e8dfc8 7%, transparent) 35px,
+      transparent 37px
+    ),
+    linear-gradient(
+      to bottom,
+      transparent,
+      transparent
+    );
+  opacity: 0.7;
+}
+
+/* Fixed chrome heights so the 100 squares never move between decisions. */
+.voyage-helm {
+  position: relative;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 12px 20px;
+  background: color-mix(in srgb, #f2ead2 88%, transparent);
+  border-bottom: var(--p8-hairline) solid color-mix(in srgb, #7a5f2e 40%, transparent);
+  box-shadow: 0 calc(2 * var(--p8-u)) calc(6 * var(--p8-u)) rgba(9, 38, 48, 0.25);
+  font-family: var(--p8-font-ui, var(--p8-font-instrument));
+}
+
+.voyage-helm-left {
+  display: flex;
+  align-items: center;
+  gap: calc(2.5 * var(--p8-u));
+  min-width: 0;
+}
+
+.voyage-mark { color: #274b58; }
+
+.voyage-titleblock {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.voyage-title {
+  font-family: var(--p8-font-world);
+  font-size: 20px;
+  color: #1d3a44;
+  letter-spacing: 0.02em;
+}
+
+.voyage-sub {
+  font-size: 12px;
+  color: #4d6a72;
+}
+
+.voyage-helm-center {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  white-space: nowrap;
+}
+
+.voyage-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--p8-font-world);
+  font-size: 18px;
+  color: #16323c;
+  font-variant-numeric: tabular-nums;
+}
+
+.voyage-score-sep { color: #7a5f2e; }
+
+.voyage-pennant {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  border-left: calc(2.5 * var(--p8-u)) solid transparent;
+  border-right: calc(1.5 * var(--p8-u)) solid transparent;
+  border-top: calc(3.5 * var(--p8-u)) solid currentColor;
+  transform: rotate(-90deg);
+}
+.voyage-pennant-tide { color: #2e6f8e; }
+.voyage-pennant-reef { color: #c2453c; }
+
+.voyage-round {
+  font-family: var(--p8-font-instrument);
+  font-size: 12px;
+  color: #4d6a72;
+}
+
+.voyage-helm-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+  font-family: var(--p8-font-instrument);
+  font-size: 12px;
+  color: #33525c;
+}
+
+/* Rate and weather travel together on narrow helms. */
+.voyage-forecast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.voyage-weather,
+.voyage-rate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.voyage-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
+  padding: calc(1.5 * var(--p8-u));
+  border-radius: var(--p8-radius);
+  border: var(--p8-hairline) solid color-mix(in srgb, #7a5f2e 45%, transparent);
+  background: color-mix(in srgb, #f6efdb 80%, transparent);
+  color: #274b58;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.voyage-btn:hover { border-color: #7a5f2e; }
+.voyage-btn:focus-visible {
+  outline: 2px solid #b98a2f;
+  outline-offset: 1px;
+}
+
+/* The orders console: an ivory pill pinned to the bottom edge, centered
+   * below the chart — one question at a time. DOM order puts it above the
+   * water; `order: 2` parks it at the bottom without touching the board. */
+.voyage-orders {
+  position: relative;
+  z-index: 30;
+  order: 2;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: fit-content;
+  min-width: min(340px, 96vw);
+  gap: 6px;
+  padding: 6px 20px 8px;
+  padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  background: #faf1d9;
+  border: var(--p8-hairline) solid color-mix(in srgb, #7a5f2e 40%, transparent);
+  border-bottom: 0;
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -4px 14px rgba(9, 38, 48, 0.25);
+  font-family: var(--p8-font-ui, var(--p8-font-instrument));
+}
+
+.voyage-prompt {
+  margin: 0;
+  font-family: var(--p8-font-world);
+  font-size: var(--p8-fs-md);
+  color: #1d3a44;
+  text-align: center;
+}
+
+.voyage-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.voyage-preview-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.voyage-order {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 14px;
+  border-radius: 999px;
+  border: var(--p8-hairline) solid color-mix(in srgb, #7a5f2e 55%, transparent);
+  background: color-mix(in srgb, #f6efdb 85%, transparent);
+  color: #1d3a44;
+  font-family: var(--p8-font-instrument);
+  cursor: pointer;
+  text-decoration: none;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.voyage-order:hover { border-color: #7a5f2e; }
+.voyage-order:focus-visible {
+  outline: 2px solid #b98a2f;
+  outline-offset: 1px;
+}
+.voyage-order:disabled { opacity: 0.55; cursor: not-allowed; }
+.voyage-order-strong {
+  background: #1d4a5c;
+  border-color: #16394a;
+  color: #f2ead2;
+}
+.voyage-order-strong:hover { border-color: #0f2c38; }
+
+.voyage-order-note {
+  font-size: var(--p8-fs-xs);
+  color: #4d6a72;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The water cell the square board floats on. */
+.voyage-water {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+  container-type: size;
+  z-index: 1;
+}
+
+/* The sea itself is the backdrop on the open-water chart — no cast shadow. */
+
+/* Let the open sea bleed past the water cell and under the orders pill so no
+   seam cuts the painting; the table clips any overflow outside itself. */
+.voyage-table[data-scenario]:has(.voyage-orders) .voyage-water:has(.chart-mode) {
+  --p8-sea-bleed: calc(90px + env(safe-area-inset-bottom, 0px));
+  overflow: visible;
+}
+@media (max-height: 480px) {
+  .voyage-table[data-scenario]:has(.voyage-orders) .voyage-water:has(.chart-mode) {
+    --p8-sea-bleed: 60px;
+  }
+}
+
+/* Margin art: painted headlands crop into the spare water around the chart
+   — top-left headland, bottom-right skerry cove. They sit in the dead margin
+   only (z below the DOM grid) and can never cover a hit cell. */
+.voyage-water:has(.chart-mode)::before,
+.voyage-water:has(.chart-mode)::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-size: contain;
+  aspect-ratio: 5 / 4;
+  width: clamp(0px, calc((100cqw - 96cqh) * 0.43), 30cqw);
+}
+.voyage-water:has(.chart-mode)::before {
+  top: 0;
+  left: 0;
+  background-image: url("/assets/sea-headland.svg");
+}
+.voyage-water:has(.chart-mode)::after {
+  bottom: calc(-1 * var(--p8-sea-bleed, 0px));
+  right: 0;
+  background-image: url("/assets/sea-headland.svg#cove");
+}
+@container (aspect-ratio < 1) {
+  .voyage-water:has(.chart-mode)::before {
+    width: auto;
+    height: clamp(0px, calc((100cqh - 96cqw) * 0.44), 31cqw);
+  }
+  /* Portrait: the cove's flat edge would show; reuse the headland inverted so
+     the lower silhouette fades into the sea instead. */
+  .voyage-water:has(.chart-mode)::after {
+    width: auto;
+    background-image: url("/assets/sea-headland.svg");
+    transform: rotate(180deg);
+    bottom: calc(-1 * var(--p8-sea-bleed, 0px));
+    height: clamp(
+      0px,
+      calc((100cqh - 96cqw) * 0.38 + var(--p8-sea-bleed, 0px)),
+      44cqw
+    );
+  }
+}
+
+/* Compass rose: quiet brasswork in the right margin on wide water, up in the
+   top margin on tall portrait water — never over the fleet. */
+.voyage-water .chart-mode::before {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  aspect-ratio: 1;
+  width: clamp(0px, calc((100cqw - 100%) * 0.32), 140px);
+  left: calc(75% + 25cqw);
+  top: 25%;
+  transform: translate(-50%, -50%);
+  background: url("/assets/sea-rose.svg") center / contain no-repeat;
+  opacity: 0.4;
+}
+@container (aspect-ratio < 1) {
+  .voyage-water .chart-mode::before {
+    left: 65%;
+    top: calc(25% - 25cqh);
+    width: clamp(0px, calc((100cqh - 100%) * 0.31), 88px);
+  }
+}
+
+/* Board corners: four short ivory ticks mark the playable square — no frame. */
+.voyage-water .chart-mode::after {
+  --p8-tick-x: 6px;
+  --p8-tick-y: 6px;
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(240, 232, 208, 0.42), rgba(240, 232, 208, 0.42)),
+    linear-gradient(rgba(240, 232, 208, 0.42), rgba(240, 232, 208, 0.42)),
+    linear-gradient(rgba(240, 232, 208, 0.42), rgba(240, 232, 208, 0.42)),
+    linear-gradient(rgba(240, 232, 208, 0.42), rgba(240, 232, 208, 0.42)),
+    linear-gradient(rgba(240, 232, 208, 0.42), rgba(240, 232, 208, 0.42)),
+    linear-gradient(rgba(240, 232, 208, 0.42), rgba(240, 232, 208, 0.42)),
+    linear-gradient(rgba(240, 232, 208, 0.42), rgba(240, 232, 208, 0.42)),
+    linear-gradient(rgba(240, 232, 208, 0.42), rgba(240, 232, 208, 0.42));
+  background-size:
+    14px 1.5px, 1.5px 14px,
+    14px 1.5px, 1.5px 14px,
+    14px 1.5px, 1.5px 14px,
+    14px 1.5px, 1.5px 14px;
+  background-repeat: no-repeat;
+  background-position:
+    left calc(var(--p8-tick-x) - 4px) top calc(var(--p8-tick-y) - 4px),
+    left calc(var(--p8-tick-x) - 4px) top calc(var(--p8-tick-y) - 4px),
+    right calc(var(--p8-tick-x) - 4px) top calc(var(--p8-tick-y) - 4px),
+    right calc(var(--p8-tick-x) - 4px) top calc(var(--p8-tick-y) - 4px),
+    left calc(var(--p8-tick-x) - 4px) bottom calc(var(--p8-tick-y) - 4px),
+    left calc(var(--p8-tick-x) - 4px) bottom calc(var(--p8-tick-y) - 4px),
+    right calc(var(--p8-tick-x) - 4px) bottom calc(var(--p8-tick-y) - 4px),
+    right calc(var(--p8-tick-x) - 4px) bottom calc(var(--p8-tick-y) - 4px);
+}
+
+/* Full-strength hulls keep a clean deck on the 3D chart; the bar appears on
+   hover, focus, or as soon as damage lands. */
+.voyage-table .chart-mode .territory-cell:not(:hover):not(:focus-within) .health-bar[data-full-health] {
+  display: none;
+}
+
+/* The GL miniature paints the surveyed ground; stamped type letters stay off
+   the artwork on the chart table (still present in flat view and aria). */
+.voyage-table .chart-mode .scanned-sector .territory-token-island .territory-token-mark,
+.voyage-table .chart-mode .scanned-sector .territory-token-port .territory-token-mark,
+.voyage-table .chart-mode .scanned-sector .territory-token-treasure .territory-token-mark,
+.voyage-table .chart-mode .scanned-sector .territory-token-reef .territory-token-mark {
+  display: none;
+}
+
+/* Route destination flag — ink and gold, never interactive. */
+.voyage-route-flag {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(-0.5 * var(--p8-u));
+  margin-inline: auto;
+  width: max-content;
+  max-width: 100%;
+  pointer-events: none;
+  padding: 0 calc(1.5 * var(--p8-u));
+  border-radius: var(--p8-radius);
+  background: color-mix(in srgb, #16323c 82%, transparent);
+  color: var(--p8-lamp);
+  font-family: var(--p8-font-instrument);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.voyage-route-selected {
+  outline: 2px solid var(--p8-lamp);
+  outline-offset: -1px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--p8-lamp) 45%, transparent);
+}
+
+.voyage-route-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+}
+.voyage-route-line line {
+  stroke: var(--p8-lamp);
+  stroke-width: 0.07;
+  stroke-dasharray: 0.16 0.12;
+  stroke-linecap: round;
+  opacity: 0.9;
+}
+
+/* The logbook: summoned on demand, returns focus when dismissed. */
+dialog.voyage-logbook {
+  margin: auto;
+  width: min(340px, calc(100vw - 32px));
+  max-height: 80dvh;
+  overflow-y: auto;
+  padding: 18px;
+  border: var(--p8-hairline) solid color-mix(in srgb, #7a5f2e 50%, transparent);
+  border-radius: var(--p8-radius);
+  background: #f2ead2;
+  color: #1d3a44;
+  font-family: var(--p8-font-ui, var(--p8-font-instrument));
+  font-size: var(--p8-fs-sm);
+  box-shadow: 0 calc(6 * var(--p8-u)) calc(16 * var(--p8-u)) rgba(9, 38, 48, 0.45);
+}
+dialog.voyage-logbook::backdrop {
+  background: rgba(9, 38, 48, 0.35);
+}
+
+.voyage-logbook-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: calc(2 * var(--p8-u));
+}
+
+.voyage-logbook-sec {
+  margin-top: 14px;
+}
+.voyage-logbook-sec h3 {
+  font-family: var(--p8-font-instrument);
+  font-size: var(--p8-fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #4d6a72;
+  margin: 0 0 calc(1 * var(--p8-u));
+}
+.voyage-logbook-sec p { margin: 0; }
+
+.voyage-sound {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2 * var(--p8-u));
+}
+.voyage-field {
+  display: flex;
+  align-items: center;
+  gap: calc(2 * var(--p8-u));
+  font-family: var(--p8-font-instrument);
+  font-size: var(--p8-fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #33525c;
+}
+.voyage-field input[type="range"] { flex: 1; }
+
+/* Phone: two-row helm — title + buttons up top, score + forecast below.
+   Weather and rate stay visible even at 320px; only the duration suffix
+   is dropped. */
+@media (max-width: 767px) {
+  .voyage-helm {
+    grid-template-columns: 1fr auto auto;
+    grid-template-rows: auto auto;
+    row-gap: 4px;
+    column-gap: 12px;
+    padding: 10px 14px;
+  }
+  .voyage-helm-left { grid-column: 1; grid-row: 1; }
+  .voyage-helm-center { grid-column: 1; grid-row: 2; justify-content: flex-start; }
+  .voyage-helm-right { display: contents; }
+  .voyage-forecast {
+    grid-column: 2 / 4;
+    grid-row: 2;
+    justify-content: flex-end;
+  }
+  .voyage-helm-right .voyage-btn:nth-of-type(1) { grid-column: 2; grid-row: 1; }
+  .voyage-helm-right .voyage-btn:nth-of-type(2) { grid-column: 3; grid-row: 1; }
+  .voyage-wxdur { display: none; }
+}
+
+/* Short landscape: one compact horizontal strip keeps the chart tall. */
+@media (max-height: 480px) {
+  .voyage-helm { min-height: 0; padding: 6px 16px; }
+  .voyage-orders {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    max-width: 96vw;
+    overflow-x: auto;
+    padding: 4px 12px;
+    border-radius: 16px 16px 0 0;
+  }
+  .voyage-prompt { white-space: nowrap; font-size: 14px; }
+  .voyage-choices { flex-wrap: nowrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voyage-btn,
+  .voyage-order { transition: none; }
+}
+
+/* Diagnostics fold inside the logbook — a quiet disclosure, not a panel. */
+.voyage-diagnostics > summary {
+  cursor: pointer;
+  font-family: var(--p8-font-ui);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #33525c;
+}
+
+/* Reachable cells, stable console height, tightest helms. */
+.voyage-table .scanned-sector::before { display: none; }
+.voyage-orders {
+  min-height: 86px;
+  max-width: 100%;
+  max-height: 32dvh;
+  overflow: auto;
+}
+@media (max-width: 400px) {
+  .voyage-helm {
+    padding-inline: 9px;
+    column-gap: 6px;
+    grid-template-columns: minmax(0, 1fr) 48px 48px;
+  }
+  .voyage-helm-center { gap: 5px; }
+  .voyage-forecast { align-items: flex-end; flex-direction: column; gap: 0; line-height: 1.25; }
+  .voyage-score { font-size: 16px; }
+  .voyage-order { padding-inline: 12px; }
+  .voyage-orders { padding-inline: 8px; }
+}
+@media (max-height: 480px) { .voyage-orders { min-height: 54px; } }
+
+/* ---- broadside closeup: the shot owns the sea ------------------------- */
+/* While ChartStage carries data-engagement, every DOM layer over the water
+   is suppressed — grid, route line/flags, orders, corner ticks, compass and
+   the painted shores. The canvas underneath keeps drawing; the only live
+   control is 'Skip scene'. */
+.voyage-table:has([data-engagement]) .voyage-water::before,
+.voyage-table:has([data-engagement]) .voyage-water::after,
+.voyage-table:has([data-engagement]) .chart-mode::before,
+.voyage-table:has([data-engagement]) .chart-mode::after,
+.voyage-table:has([data-engagement]) .game-grid,
+.voyage-table:has([data-engagement]) .mobile-map-grid,
+.voyage-table:has([data-engagement]) .voyage-route-line,
+.voyage-table:has([data-engagement]) .voyage-orders {
+  visibility: hidden;
+}
+
+.voyage-skip-scene {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  transform: translateX(-50%);
+  z-index: 6;
+  min-height: 44px;
+  padding: 10px 22px;
+  border: 1px solid rgba(201, 162, 74, 0.7);
+  border-bottom-width: 3px;
+  border-radius: 8px;
+  background: rgba(8, 26, 34, 0.72);
+  color: #f0e3bd;
+  font-family: var(--p8-font-ui, inherit);
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+.voyage-skip-scene:hover,
+.voyage-skip-scene:focus-visible {
+  background: rgba(20, 60, 70, 0.85);
+  outline: 2px solid #e9cf8a;
+  outline-offset: 2px;
+}
+
+/* Shared camera-mode select (harbor menu + voyage logbook). */
+.camera-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 12px;
+  font-family: var(--p8-font-ui, inherit);
+  font-size: 14px;
+}
+.camera-control select {
+  flex: 1;
+  min-height: 36px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid rgba(120, 90, 40, 0.4);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font: inherit;
+}
+
+/* Strategic pitch widens the board box — keep the margin compass smaller on
+   narrow landscape so it never crowds the painted corners. */
+.voyage-water .chart-mode[data-camera="strategic"]::before {
+  width: clamp(0px, calc((100cqw - 100%) * .28), 110px);
+}
+
+/* During a storm the route prompt names the rate drop: same pill, cooler
+   ink, brass rate — same line height so the grid never reflows. */
+.voyage-prompt .voyage-storm-drop {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: top;
+  gap: 6px;
+  color: #14424f;
+}
+.voyage-prompt .voyage-storm-drop strong {
+  color: #7a5410;
+}
+
+/* While the front is sweeping, the forecast reads a shade cooler and the
+   margin headlands take a faint cool cast — board stays untouched. */
+.voyage-forecast[data-storm] .voyage-weather {
+  color: #14507e;
+}
+.voyage-table:has(.voyage-forecast[data-storm]) .voyage-water:has(.chart-mode)::before,
+.voyage-table:has(.voyage-forecast[data-storm]) .voyage-water:has(.chart-mode)::after {
+  filter: saturate(0.72) hue-rotate(14deg) brightness(0.96);
 }

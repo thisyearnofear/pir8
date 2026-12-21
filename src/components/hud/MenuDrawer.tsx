@@ -18,6 +18,7 @@ import PlayerStats from '../PlayerStats';
 import BattleInfoPanel from '../BattleInfoPanel';
 import ResourceCollectionPanel from '../ResourceCollectionPanel';
 import PirateControls from '../PirateControls';
+import WeatherControl from '../WeatherControl';
 import ShipBuildingPanel from '../ShipBuildingPanel';
 import { Icon, type IconName } from '../ui/Icon';
 import { Haptic } from '@/utils/haptics';
@@ -234,13 +235,13 @@ export function MenuDrawer({
                 averageDecisionTimeMs={averageDecisionTimeMs}
                 scannedCoordinates={scannedCoordinates}
               />
-              <BattleInfoPanel gameState={gameState} />
+              <BattleInfoPanel gameState={gameState} isPracticeMode={isPracticeMode} />
             </div>
           )}
 
           {activeTab === 'actions' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--p8-space-3)' }}>
-              {!isPracticeMode && (
+              {!isPracticeMode && gameState?.rulesVersion !== 2 && (
                 <ResourceCollectionPanel
                   gameState={gameState}
                   currentPlayer={currentPlayer}
@@ -248,6 +249,14 @@ export function MenuDrawer({
                   isMyTurn={isMyTurn}
                 />
               )}
+              {/* Weather rites — authority action, visible regardless of turn */}
+              {!isPracticeMode && (
+                <div className="p8-instrument" style={{ padding: 'var(--p8-space-2)' }}>
+                  <span className="p8-label">MagicBlock VRF</span>
+                  <WeatherControl key={gameState.gameId} gameId={gameState.gameId} />
+                </div>
+              )}
+
               <PirateControls
                 gameState={gameState}
                 onCreateGame={onCreateGame}

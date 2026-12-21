@@ -28,25 +28,64 @@ import type {
   ShipType,
   GameMap,
 } from "@/types/game";
+import { isVoyageMode, voyageIntercepts, voyageQueuedWeather, weatherFromChain } from "../engine/weather";
 
 // ============================================================================
 // ENUM ADAPTERS
 // ============================================================================
 
+// Raw Anchor accounts arrive as { variant: {} } objects; sanitized/read paths
+// may already be plain strings ("waiting" or "tradeWinds"). Normalize both.
+function enumKey(raw: unknown): string {
+  if (raw == null) return "";
+  if (typeof raw === "string") return raw;
+  if (typeof raw === "object") {
+    return Object.keys(raw as Record<string, unknown>)[0] ?? "";
+  }
+  return "";
+}
+
+function normalizeEnum(raw: unknown): string {
+  return enumKey(raw)
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .toLowerCase();
+}
+
+// Anchor u64 fields decode as BN; already-sanitized data is a number.
+function toNum(v: unknown): number {
+  if (typeof v === "number") return v;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
 function adaptGameStatus(
   status: OnChainGameStatus,
 ): "waiting" | "active" | "completed" {
-  return status;
+  const s = normalizeEnum(status);
+  return s === "active" || s === "completed" ? s : "waiting";
 }
 
 function adaptShipType(shipType: OnChainShipType): ShipType {
-  return shipType as ShipType;
+  const s = normalizeEnum(shipType);
+  return (s === "frigate" || s === "galleon" || s === "flagship"
+    ? s
+    : "sloop") as ShipType;
 }
 
 function adaptTerritoryCellType(
   cellType: OnChainTerritoryCellType,
 ): TerritoryCellType {
-  return cellType as TerritoryCellType;
+  const s = normalizeEnum(cellType);
+  return (
+    s === "island" ||
+    s === "port" ||
+    s === "treasure" ||
+    s === "storm" ||
+    s === "reef" ||
+    s === "whirlpool"
+      ? s
+      : "water"
+  ) as TerritoryCellType;
 }
 
 // ============================================================================
@@ -75,10 +114,10 @@ function adaptPosition(x: number, y: number): Coordinate {
 }
 
 /** Convert bit-packed scanned_coordinates (Vec<u8>) to string array */
-function adaptScannedCoordinates(packed: number[] | Uint8Array | Buffer): string[] {
+function adaptScannedCoordinates(packed: ArrayLike<number>): string[] {
   const result: string[] = [];
   const MAP_SIZE = 10;
-  const data = packed instanceof Uint8Array || packed instanceof Buffer ? Array.from(packed) : packed;
+  const data = Array.from(packed);
   
   for (let byteIdx = 0; byteIdx < data.length; byteIdx++) {
     const byte = data[byteIdx];
@@ -139,8 +178,8 @@ export function onChainToPlayer(data: OnChainPlayerData): Player {
     isActive: data.isActive,
     scanCharges: data.scanCharges,
     scannedCoordinates: adaptScannedCoordinates(data.scannedCoordinates),
-    speedBonusAccumulated: data.speedBonusAccumulated.toNumber(),
-    averageDecisionTimeMs: data.averageDecisionTimeMs.toNumber(),
+    speedBonusAccumulated: toNum(data.speedBonusAccumulated),
+    averageDecisionTimeMs: toNum(data.averageDecisionTimeMs),
     totalMoves: data.totalMoves,
     // CLIENT-ONLY: consecutiveAttacks, lastActionWasAttack, revealedCoordinates
     consecutiveAttacks: 0,
@@ -201,20 +240,34 @@ export function onChainToGameState(chain: OnChainGameState): GameState {
 
   const gameMap: GameMap = { cells, size: MAP_SIZE };
 
+  const mode = normalizeEnum(chain.mode);
+  const voyage = isVoyageMode(chain.mode);
+
   return {
+    // u64: stringify the BN itself — Number() would lose precision on large ids.
     gameId: chain.gameId.toString(),
+    // Voyage presents to the UI as a casual match under the v2 rules.
     gameMode:
-      chain.mode === "casual"
+      mode === "casual" || voyage
         ? "Casual"
-        : chain.mode === "competitive"
+        : mode === "competitive"
           ? "Competitive"
           : "AgentArena",
+    rulesVersion: voyage ? (2 as const) : undefined,
+    queuedWeather: voyage ? voyageQueuedWeather(chain.mode) : undefined,
+    intercepts: voyage
+      ? voyageIntercepts(
+          chain.mode,
+          chain.players.map((p) => p.pubkey.toString()),
+        )
+      : undefined,
     players: chain.players.map(onChainToPlayer),
     currentPlayerIndex: chain.currentPlayerIndex,
     gameMap,
     gameStatus: adaptGameStatus(chain.status),
     winner: chain.winner?.toString(),
     turnNumber: chain.turnNumber,
+    globalWeather: weatherFromChain(chain.weatherType, toNum(chain.weatherDuration)),
     // CLIENT-ONLY: currentPhase, pendingActions, globalWeather, eventLog
     currentPhase: "movement",
     pendingActions: [],

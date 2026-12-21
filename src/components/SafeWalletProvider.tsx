@@ -8,7 +8,6 @@ import React, {
   type ComponentType,
   type ReactNode,
 } from "react";
-
 // Safe wallet context that doesn't throw errors
 export interface SafeWalletContextType {
     publicKey: any;

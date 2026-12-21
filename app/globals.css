@@ -3086,6 +3086,7 @@ body.modal-open {
 
   /* Mobile-optimized map grid */
   .mobile-map-grid {
+    display: grid;
     gap: 1px;
     max-width: min(98vw, 85vh) !important;
     margin: 0 auto;

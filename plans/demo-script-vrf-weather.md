@@ -1,57 +1,42 @@
-# Demo script — VRF weather loop (Blitz)
+# PIR8 walkthrough — Living Treasure Sea
 
-Total: ~2 minutes. Devnet, game authority wallet connected.
+**This is the walkthrough for the current build, not a recording.** It
+describes the four scripted rounds of the Battle of Blackwater at `/` as the
+integrated match plays them. See
+[VISION.md](../docs/VISION.md) and
+[MAGICBLOCK_INTEGRATION.md](../docs/MAGICBLOCK_INTEGRATION.md).
+For the audio side, see [sound and playback checks](sound-design.md) — separate local QA captures.
 
-## Setup (before recording)
+## Four-round walkthrough (works without sound)
 
-- `NEXT_PUBLIC_ENABLE_WEATHER_DEBUG=true` in `.env.local`, restart dev server.
-- Open the game as the **authority** (only the authority can request/settle).
+| Round | Beat | On screen |
+| --- | --- | --- |
+| Open | Battle of Blackwater | Choose **Battle of Blackwater** at `/`. No wallet required. |
+| R1 | Fire broadside | Tide's frigate sinks Reef's picket sloop. Trade winds pay 8g per port. |
+| R2 | Port drops from 8g to 2g | Preview the port (4g over two payouts, 2g if blocked) or the wreck (10g once, 0g if intercepted) on the chart, then confirm the sail. |
+| R3 | Claim | Claim the route. On the canonical chart Reef guards the wreck. The receipt shows the 10g denial or the port's first 2g payout. |
+| R4 | Hold | Choose **Hold for income**. Tide loses 26 to 28 via the intercepted wreck, or wins 30 to 28 via the port. |
+| Close | Victory screen | Real scores and verdict or honest draw; the four-round receipt log expands on demand. **Battle again** redeals the same day's chart; **Return to harbor** exits practice; the share link replays the same chart publicly. |
 
-## Beat 1 — The problem (15s)
+Orders in scripted practice are **public by design** — the ledger and the
+intercept tooltips say so. This is not sealed-order play; ranked commitment
+schemes remain future work.
 
-> "PIR8 turns need fair, unpredictable weather — but on-chain randomness
-> can't come from a slot hash players can game. We use MagicBlock's VRF
-> oracle: unpredictable, verifiable, delivered by callback."
+## Inspect a separate live draw
 
-## Beat 2 — Request (30s)
+Open the logbook's **Devnet evidence (separate from practice)** link. The default `/proof` receipt is for Casual game `808343882`, not the practice chart. Open the request at slot `535557172`, then the successful oracle delivery at `535557175`. Show `CallbackWeatherRandomness` and `Weather settled: Calm for 4 turns`. The weather tracker links both transactions. This verifies a real weather draw, not the scripted storm or a Voyage payout.
 
-1. Open a game, point at the 🌊 WEATHER panel: "No weather request yet."
-2. Click **"Call for wind"**. Narrate: "The game authority requests
-   randomness with a fresh seed. The VRF program accepted it on-chain —
-   that part is live on devnet right now."
-3. Show the pending state: "Awaiting oracle… attempt 1." Explain retries
-   supersede cleanly (stale callbacks are ignored on-chain).
+## Archive note
 
-## Beat 3 — Settle (45s)
-
-> "The shared devnet oracle is quiet under Blitz load, so for the demo we
-> settle exactly as the oracle callback would — same code path, same state
-> transitions."
-
-1. Click **🧪 storm**. Weather flips to Storm, 4 turns.
-2. Make a move / show the storm modifier in the UI (slower movement,
-   combat effects per `lib/engine/weather.ts`).
-3. Optional second take: request again, settle **🧪 fog**, show the
-   visibility change; or **🧪 calm** for contrast.
-
-## Beat 4 — The close (15s)
-
-> "Request path is proven on devnet, callback mechanics proven in-process,
-> client loop is live. When the oracle answers, no code changes — the
-> pending state just resolves itself."
-
-## Fallbacks
-
-- **No fulfillment during a live take:** expected — the pending UI *is*
-  the honest state. Cut to a pre-settled take.
-- **Devnet hiccup:** the whole flow also runs against the MagicSVM test
-  (`tests-magicsvm`); don't demo that on video, just know the code path
-  is covered.
-- **Wallet drained:** game creation costs ~0.05 SOL rent; keep the demo
-  wallet above 0.2 SOL. Faucet via `solana airdrop` or transfer from the
-  funded deploy wallet.
-
-## Don't show
-
-- `debug_settle_weather` as anything but a demo stand-in. If scoring or
-  competition is involved, it must be removed first.
+- `/blitz` now redirects to `/?voyage=blackwater` — the encounter runs inside
+  the normal match lifecycle as scripted practice with four rounds and a
+  closing round ledger. To review locally: start the dev server, open `/`,
+  choose the **Battle of Blackwater** (canonical chart) or the **Daily
+  Storm** (today's UTC chart) — no wallet needed. `/?voyage=blackwater&day=YYYY-MM-DD` replays
+  any dated chart.
+- The original `/blitz` recording shows the earlier November 27 devnet
+  request; a later build linked the December 20 Blitz request. Neither of
+  those two transactions is a verified oracle callback. The verified pair is
+  the separate December 21 game described above.
+- This script makes no result claim: a recorded practice run shows the
+  decision loop, not a verified outcome against other scores.

@@ -7,6 +7,8 @@ interface TerritoryTooltipProps {
   type: TerritoryCellType;
   position: { x: number; y: number };
   isVisible: boolean;
+  /** Live per-port gold rate for the current weather (defaults to base 5). */
+  portRate?: number;
 }
 
 type DriftClass = 'safe' | 'rich' | 'danger';
@@ -44,21 +46,21 @@ export const TERRITORY_INFO: Record<
     icon: 'island',
     name: 'Island',
     effect: 'Supplies generation',
-    resources: '+3 supplies/turn',
+    resources: '+3 supplies',
     drift: 'rich',
   },
   port: {
     icon: 'port',
     name: 'Port',
     effect: 'Ship building hub',
-    resources: '+5 gold, +2 crew/turn',
+    resources: '+5 gold, +2 crew',
     drift: 'rich',
   },
   treasure: {
     icon: 'treasure',
     name: 'Treasure',
     effect: 'Wealth generator',
-    resources: '+10 gold/turn',
+    resources: '+10 gold',
     drift: 'rich',
   },
   storm: {
@@ -84,7 +86,7 @@ export const TERRITORY_INFO: Record<
   },
 };
 
-export default function TerritoryTooltip({ type, position, isVisible }: TerritoryTooltipProps) {
+export default function TerritoryTooltip({ type, position, isVisible, portRate = 5 }: TerritoryTooltipProps) {
   if (!isVisible) return null;
 
   const info = (type && TERRITORY_INFO[type]) || TERRITORY_INFO.water;
@@ -117,7 +119,7 @@ export default function TerritoryTooltip({ type, position, isVisible }: Territor
         <div
           className={`font-[var(--font-instrument)] ${info.drift === 'danger' ? 'text-[var(--p8-threat)]' : 'text-[var(--p8-signal)]'}`}
         >
-          {info.resources}
+          {type === 'port' ? `+${portRate} gold, +2 crew` : info.resources}
         </div>
       </div>
     </div>

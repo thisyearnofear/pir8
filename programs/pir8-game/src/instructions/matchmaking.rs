@@ -55,7 +55,15 @@ pub fn create_game(ctx: Context<CreateGame>, game_id: u64, mode: GameMode) -> Re
     game.game_id = game_id;
     game.authority = ctx.accounts.authority.key();
     game.status = GameStatus::Waiting;
-    game.mode = mode;
+    // Canonicalize caller-supplied Voyage fields so a new game can never
+    // arrive with stale orders or a parked forecast.
+    game.mode = match mode {
+        GameMode::Voyage { .. } => GameMode::Voyage {
+            intercepts: [0; 4],
+            queued: None,
+        },
+        other => other,
+    };
     game.player_count = 0;
     game.current_player_index = 0;
     game.turn_number = 0;
@@ -64,7 +72,8 @@ pub fn create_game(ctx: Context<CreateGame>, game_id: u64, mode: GameMode) -> Re
     game.completed_at = None;
     game.winner = None;
     game.weather_type = crate::state::game::WeatherType::Calm;
-    game.weather_duration = 2;
+    // No active weather at creation: a zero-duration placeholder pays base rates only.
+    game.weather_duration = 0;
     game.bump = ctx.bumps.game;
     game.players = Vec::new();
     game.territory_map = Vec::new();

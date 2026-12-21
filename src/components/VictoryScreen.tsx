@@ -19,6 +19,7 @@ import { useAccessibility } from '../hooks/useAccessibility';
 import { useReplayPersistence } from '@/hooks/useReplayPersistence';
 import { buildBattleMoment } from '@/lib/battleMoments';
 import { buildAmbushShareText, buildChallengeUrl } from '@/lib/shareLinks';
+import { BLACKWATER_TIDE, blackwaterLink, blackwaterScores } from '@/lib/blackwater';
 import { Icon } from './ui/Icon';
 
 interface VictoryScreenProps {
@@ -56,13 +57,15 @@ export default function VictoryScreen({
     const { reducedMotion } = useAccessibility();
 
     const winner = gameState?.players.find(p => p.publicKey === gameState?.winner);
+    const isBlackwater = gameState?.scenario?.id === 'blackwater';
     const { replayUrl } = useReplayPersistence({
-        gameState,
+        // Scripted practice rounds are not persisted to the replay service.
+        gameState: isBlackwater ? null : gameState,
         winnerPublicKey: winner?.publicKey,
     });
 
     useEffect(() => {
-        if (gameState?.gameStatus === 'completed') {
+        if (gameState?.gameStatus === 'completed' && !isBlackwater) {
             const animationDelay = reducedMotion ? 0 : 1500;
             const confettiDuration = reducedMotion ? 0 : 8000;
 
@@ -75,7 +78,7 @@ export default function VictoryScreen({
             generateEpicContent();
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [gameState?.gameStatus, reducedMotion, replayUrl]);
+    }, [gameState?.gameStatus, reducedMotion, replayUrl, isBlackwater]);
 
     const generateEpicContent = async () => {
         if (!gameState) return;
@@ -119,6 +122,17 @@ export default function VictoryScreen({
 
     const isWinner = winner?.publicKey === currentPlayerPK;
     const currentPlayer = gameState.players.find(p => p.publicKey === currentPlayerPK);
+
+    if (isBlackwater) {
+        return (
+            <BlackwaterOutcome
+                gameState={gameState}
+                currentPlayerPK={currentPlayerPK}
+                onNewGame={onNewGame}
+                onReturnToLobby={onReturnToLobby}
+            />
+        );
+    }
 
     const calculateStats = () => {
         const stats = gameState.players.map(player => {
@@ -202,7 +216,9 @@ export default function VictoryScreen({
                     >
                         {isWinner
                             ? 'You have conquered the seven seas'
-                            : `${winner?.username || winner?.publicKey?.slice(0, 8) || 'Unknown'} claims the crown`}
+                            : winner
+                              ? `${winner.username || winner.publicKey?.slice(0, 8) || 'Unknown'} claims the crown`
+                              : 'Honours even — no captain takes the crown'}
                     </p>
                     {!isWinner && (
                         <p
@@ -458,6 +474,230 @@ export default function VictoryScreen({
                     </div>
                 </div>
             )}
+        </div>
+    );
+}
+
+/**
+ * The scripted Blackwater scenario's own closing entry: real final scores,
+ * the four-round route ledger, and a challenge link for the same chart.
+ * No generic standings/rank copy — the scenario scores gold only.
+ */
+function BlackwaterOutcome({
+    gameState,
+    currentPlayerPK,
+    onNewGame,
+    onReturnToLobby,
+}: {
+    gameState: GameState;
+    currentPlayerPK?: string;
+    onNewGame: () => void;
+    onReturnToLobby: () => void;
+}) {
+    const [copied, setCopied] = useState(false);
+    const [copyFallback, setCopyFallback] = useState<string | null>(null);
+
+    const scores = blackwaterScores(gameState);
+    // The engine decides the winner (an elimination can end it early); a
+    // finished scenario with no winner is a draw.
+    const draw = !gameState.winner;
+    const youWon = !!gameState.winner && gameState.winner === currentPlayerPK;
+    const verdict = draw
+        ? 'Honours even — Tide and Reef finish level'
+        : gameState.winner === BLACKWATER_TIDE
+          ? 'Tide takes the day'
+          : 'Reef takes the day';
+
+    const day = gameState.scenario?.day ?? 'blackwater';
+    const link =
+        typeof window !== 'undefined'
+            ? `${window.location.origin}${blackwaterLink(day)}`
+            : blackwaterLink(day);
+
+    const copyChallenge = () => {
+        const text = `Battle of Blackwater${day === 'blackwater' ? '' : ` (${day})`} — Tide ${scores.tide} · Reef ${scores.reef}. Same chart, your call: ${link}`;
+        if (!navigator.clipboard?.writeText) {
+            setCopyFallback(link);
+            return;
+        }
+        void navigator.clipboard
+            .writeText(text)
+            .then(() => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+            })
+            .catch(() => setCopyFallback(link));
+    };
+
+    // One row per settled round: each captain's gold (ports + salvage) and
+    // anything an interception denied.
+    const history = gameState.incomeHistory ?? [];
+
+    // The short explanation under the verdict — only what Tide's own
+    // receipts actually paid or lost; the guarded route is never named.
+    const tideTotals = history.reduce(
+        (acc, round) => {
+            const r = round[BLACKWATER_TIDE];
+            if (!r) return acc;
+            acc.paid += r.gold;
+            acc.salvage += r.salvage;
+            acc.denied += r.denied;
+            return acc;
+        },
+        { paid: 0, salvage: 0, denied: 0 },
+    );
+    const explanation: string[] = [];
+    if (tideTotals.denied > 0) explanation.push(`Reef denied ${tideTotals.denied}g`);
+    if (tideTotals.salvage > 0) explanation.push(`Recovered ${tideTotals.salvage}g in salvage`);
+    if (tideTotals.paid > 0) explanation.push(`Ports paid ${tideTotals.paid}g`);
+
+    return (
+        <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Battle of Blackwater — result"
+            style={{
+                position: 'fixed',
+                inset: 0,
+                // The sea shows through the verdict.
+                background: 'color-mix(in srgb, var(--p8-ink) 55%, transparent)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                zIndex: 'var(--p8-z-modal, 60)',
+                overflowY: 'auto',
+                padding: 'var(--p8-space-3)',
+            }}
+        >
+            <div
+                className="p8-instrument"
+                style={{
+                    maxWidth: 'calc(560 * var(--p8-u))',
+                    width: '100%',
+                    padding: 'var(--p8-space-4)',
+                    borderColor: youWon ? 'color-mix(in srgb, var(--p8-lamp) 60%, transparent)' : undefined,
+                    position: 'relative',
+                }}
+            >
+                <div style={{ textAlign: 'center', marginBottom: 'var(--p8-space-3)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 'var(--p8-space-1)' }}>
+                        <Icon
+                            name={draw ? 'trophy' : youWon ? 'crown' : 'trophy'}
+                            size={32}
+                            className={youWon ? 'p8-text-lamp' : 'p8-text-dim'}
+                        />
+                    </div>
+                    <h1
+                        className="p8-world"
+                        style={{
+                            fontSize: 'var(--p8-fs-xl)',
+                            color: youWon ? 'var(--p8-lamp)' : 'var(--p8-vellum)',
+                            marginBottom: 'var(--p8-space-1)',
+                        }}
+                    >
+                        Battle of Blackwater
+                    </h1>
+                    <p
+                        className="p8-text-dim"
+                        style={{ fontSize: 'var(--p8-fs-md)', fontFamily: 'var(--p8-font-ui)' }}
+                    >
+                        {verdict}
+                    </p>
+                    <p
+                        className="p8-text-dim"
+                        style={{ fontSize: 'var(--p8-fs-md)', fontFamily: 'var(--p8-font-ui)', fontVariantNumeric: 'tabular-nums' }}
+                    >
+                        Tide {scores.tide} · Reef {scores.reef}
+                    </p>
+                    {explanation.length > 0 && (
+                        <p
+                            className="p8-text-mute"
+                            style={{ fontSize: 'var(--p8-fs-sm)', fontFamily: 'var(--p8-font-ui)', marginTop: 'calc(2 * var(--p8-u))' }}
+                        >
+                            {explanation.join(' · ')}
+                        </p>
+                    )}
+                    <p
+                        className="p8-text-mute"
+                        style={{ fontSize: 'var(--p8-fs-sm)', fontFamily: 'var(--p8-font-ui)', marginTop: 'calc(2 * var(--p8-u))' }}
+                    >
+                        Most gold after {gameState.scenario?.rounds ?? 4} rounds · scripted practice
+                        {day !== 'blackwater' && <time dateTime={day} style={{display:'block'}}>{day}</time>}
+                    </p>
+                </div>
+
+                {/* The four-round route ledger expands on demand. */}
+                {history.length > 0 && (
+                    <details style={{ marginBottom: 'var(--p8-space-3)' }}>
+                        <summary
+                            className="p8-cell-row"
+                            style={{ justifyContent: 'center', marginBottom: 'var(--p8-space-1)', cursor: 'pointer' }}
+                        >
+                            <span className="p8-label">Round ledger</span>
+                        </summary>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--p8-space-1)' }}>
+                            {history.map((round, i) => {
+                                const tide = round[BLACKWATER_TIDE];
+                                const reef = round['AI_Reef'];
+                                const fmt = (r?: { gold: number; salvage: number; denied: number }) => {
+                                    if (!r) return '—';
+                                    const earned = r.gold + r.salvage;
+                                    return `+${earned}g${r.denied > 0 ? ` (−${r.denied} cut)` : ''}`;
+                                };
+                                return (
+                                    <div
+                                        key={i}
+                                        className="p8-instrument"
+                                        style={{ padding: 'var(--p8-space-1) var(--p8-space-2)' }}
+                                    >
+                                        <div className="p8-cell-row" style={{ justifyContent: 'space-between' }}>
+                                            <span className="p8-value p8-text-mute" style={{ fontSize: 'var(--p8-fs-xs)' }}>
+                                                R{tide?.round ?? reef?.round ?? i + 1}
+                                            </span>
+                                            <span className="p8-value" style={{ fontSize: 'var(--p8-fs-sm)' }}>
+                                                Tide {fmt(tide)}
+                                            </span>
+                                            <span className="p8-value p8-text-dim" style={{ fontSize: 'var(--p8-fs-sm)' }}>
+                                                Reef {fmt(reef)}
+                                            </span>
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </details>
+                )}
+
+                {/* Actions */}
+                <div style={{ display: 'flex', gap: 'var(--p8-space-2)', flexWrap: 'wrap' }}>
+                    <button onClick={onReturnToLobby} className="p8-btn" style={{ flex: 1, minWidth: 'calc(120 * var(--p8-u))' }}>
+                        <Icon name="anchor" size={14} />
+                        Return to harbor
+                    </button>
+                    <button onClick={copyChallenge} className="p8-btn" style={{ flex: 1, minWidth: 'calc(120 * var(--p8-u))' }}>
+                        <Icon name="link" size={14} />
+                        {copied ? 'Copied' : 'Copy challenge'}
+                    </button>
+                    <button onClick={onNewGame} className="p8-lever" style={{ flex: 2, minWidth: 'calc(140 * var(--p8-u))' }}>
+                        <Icon name="attack" size={15} />
+                        Battle again
+                    </button>
+                </div>
+                {copyFallback && (
+                    <p
+                        className="p8-text-mute"
+                        style={{
+                            textAlign: 'center',
+                            marginTop: 'var(--p8-space-2)',
+                            fontSize: 'var(--p8-fs-xs)',
+                            fontFamily: 'var(--p8-font-mono)',
+                            wordBreak: 'break-all',
+                        }}
+                    >
+                        {copyFallback}
+                    </p>
+                )}
+            </div>
         </div>
     );
 }
