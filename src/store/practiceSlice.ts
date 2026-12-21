@@ -457,11 +457,17 @@ export const createPracticeSlice: StateCreator<
         scenario.gameMap.cells.flat().map((cell) => cell.coordinate),
       );
 
+      // Open with the sloop selected: the console shows a real order
+      // vocabulary immediately instead of an empty pick-a-ship prompt.
+      const firstTideShip = scenario.players
+        .find((p) => p.publicKey === GAMBIT_TIDE)
+        ?.ships.find((sh) => sh.health > 0);
+
       set({
         gameState: scenario,
         gameMode: "practice",
         isAIvsAIMode: false,
-        selectedShipId: null,
+        selectedShipId: firstTideShip?.id ?? null,
         gambitStagedOrders: {},
         scannedCoordinates: initialScanned,
         scanChargesRemaining: 3,
@@ -489,11 +495,17 @@ export const createPracticeSlice: StateCreator<
         scenario.gameMap.cells.flat().map((cell) => cell.coordinate),
       );
 
+      // Open with the sloop selected: the console shows a real order
+      // vocabulary immediately instead of an empty pick-a-ship prompt.
+      const firstTideShip = scenario.players
+        .find((p) => p.publicKey === GAMBIT_TIDE)
+        ?.ships.find((sh) => sh.health > 0);
+
       set({
         gameState: scenario,
         gameMode: "practice",
         isAIvsAIMode: false,
-        selectedShipId: null,
+        selectedShipId: firstTideShip?.id ?? null,
         gambitStagedOrders: {},
         scannedCoordinates: initialScanned,
         scanChargesRemaining: 3,
@@ -567,10 +579,14 @@ export const createPracticeSlice: StateCreator<
       // advance and completion resolve in this one step. No turn timer,
       // no scheduling — processAITurn never runs for a gambit.
       const resolved = resolveGambitRound(gameState, orders);
+      // Keep the console open at a living ship for the next round — the
+      // player should never face an empty prompt between resolutions.
+      const nextTide = resolved.players.find((p) => p.publicKey === GAMBIT_TIDE);
+      const nextShip = nextTide?.ships.find((sh) => sh.health > 0);
       set({
         gameState: resolved,
         gambitStagedOrders: {},
-        selectedShipId: null,
+        selectedShipId: nextShip?.id ?? null,
       });
       return true;
     } catch (error) {
