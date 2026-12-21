@@ -158,7 +158,7 @@ describe("onChainToGameState weather", () => {
           totalMoves: 0,
         },
       ],
-      territoryMap: Array.from({ length: 100 }, () => ({
+      territoryMap: Array.from({ length: 100 }, (_, i) => ({
         cellType: i === 0 ? { port: {} } : { water: {} },
         owner: i === 0 ? "p1key" : null,
       })),
