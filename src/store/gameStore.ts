@@ -67,6 +67,11 @@ export const usePracticeState = () =>
     useShallow((state) => ({
       startPracticeGame: state.startPracticeGame,
       startBlackwater: state.startBlackwater,
+      startGambit: state.startGambit,
+      gambitStagedOrders: state.gambitStagedOrders,
+      stageGambitOrder: state.stageGambitOrder,
+      unstageGambitOrder: state.unstageGambitOrder,
+      confirmGambitOrders: state.confirmGambitOrders,
       makePracticeMove: state.makePracticeMove,
       makePracticeAttack: state.makePracticeAttack,
       makePracticeClaim: state.makePracticeClaim,

@@ -297,7 +297,12 @@ export default function GameContainer(props: GameContainerProps) {
         // Enemy taps are attack orders, not selections: never open the
         // orders modal for a ship the operator doesn't command. (Also keeps
         // spectator taps from opening orders for AI fleets.)
-        if (currentPlayer?.ships?.some((s) => s.id === ship.id)) {
+        // Captain's Gambit never uses the sequential move/attack/claim modal
+        // at all — orders are sealed in the ledger console.
+        if (
+          currentPlayer?.ships?.some((s) => s.id === ship.id) &&
+          gameState?.scenario?.id !== 'gambit'
+        ) {
           setShipActionModalShip(ship);
         }
       },

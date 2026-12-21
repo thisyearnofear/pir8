@@ -24,6 +24,7 @@ import { GameState, Ship, Player } from "@/types/game";
 import { AIReasoning } from "@/lib/pirateGameEngine";
 import { portGold } from "@/lib/engine/weather";
 import { blackwaterRoutes, BLACKWATER_TIDE } from "@/lib/blackwater";
+import { gambitRouteMarkers } from "./gambitMarkers";
 
 interface DesktopGameLayoutProps {
   // Game state
@@ -149,13 +150,15 @@ export function DesktopGameLayout({
   const isScenario = !!gameState.scenario;
   // Route offers only while the helm is free: the captain's turn, no ship
   // already selected (a picked frigate takes the real order vocabulary).
-  const routeOptions = useMemo(
-    () =>
-      isVoyage && isMyTurn && !isSpectator && !selectedShipId
-        ? blackwaterRoutes(gameState)
-        : [],
-    [isVoyage, isMyTurn, isSpectator, selectedShipId, gameState],
-  );
+  // Captain's Gambit inverts that: the markers are the SELECTED ship's
+  // sealed-order targets, empty until a ship is picked.
+  const routeOptions = useMemo(() => {
+    if (!isVoyage || !isMyTurn || isSpectator) return [];
+    if (gameState.scenario?.id === "gambit") {
+      return gambitRouteMarkers(gameState, selectedShipId);
+    }
+    return !selectedShipId ? blackwaterRoutes(gameState) : [];
+  }, [isVoyage, isMyTurn, isSpectator, selectedShipId, gameState]);
 
   const allShips = gameState.players
     ? gameState.players
@@ -261,7 +264,12 @@ export function DesktopGameLayout({
             voyage={isVoyage}
             blackwater={isScenario && isPracticeMode && !isSpectator}
             receipt={
-              isScenario && isPracticeMode && !isSpectator
+              // The settlement flourishes are painted at the canonical
+              // Blackwater berths — they stay blackwater-only. The broadside
+              // closeup is event-driven and plays in the gambit too.
+              gameState.scenario?.id === "blackwater" &&
+              isPracticeMode &&
+              !isSpectator
                 ? gameState.lastIncome?.[BLACKWATER_TIDE]
                 : undefined
             }

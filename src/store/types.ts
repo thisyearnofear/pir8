@@ -1,4 +1,5 @@
 import { GameState, Player, Ship, GameMode, OnChainGameMode } from "../types/game";
+import type { GambitForecastId, GambitOrder } from "../lib/captainsGambit";
 
 export interface GameSlice {
   gameState: GameState | null;
@@ -108,6 +109,14 @@ export interface PracticeSlice {
     difficulty?: "novice" | "pirate" | "captain" | "admiral",
   ) => boolean;
   startBlackwater: (day?: string) => boolean;
+  // Captain's Gambit — the paired-orders practice encounter. Orders are
+  // staged per ship, then both captains resolve together in one
+  // synchronous step inside confirmGambitOrders. Never turn-based.
+  gambitStagedOrders: Record<string, GambitOrder>;
+  startGambit: (opts?: { forecast?: GambitForecastId; seed?: number }) => boolean;
+  stageGambitOrder: (order: GambitOrder) => void;
+  unstageGambitOrder: (shipId: string) => void;
+  confirmGambitOrders: () => boolean;
   makePracticeMove: (shipId: string, toX: number, toY: number) => boolean;
   makePracticeAttack: (shipId: string, targetShipId: string) => boolean;
   makePracticeClaim: (shipId: string) => boolean;

@@ -742,6 +742,112 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ---- Captain's Gambit: the paired-orders console ------------------------
+   Same ivory pill, same order vocabulary — the gambit adds ship chips, a
+   sealed state on staged orders, and the one-line staging summary. */
+.gambit-console {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.gambit-ships {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.gambit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: var(--p8-fs-sm);
+  border-radius: 999px;
+  border: var(--p8-hairline) solid color-mix(in srgb, #7a5f2e 40%, transparent);
+  background: color-mix(in srgb, #f6efdb 70%, transparent);
+  color: #33525c;
+  font-family: var(--p8-font-instrument);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+.gambit-chip:hover { border-color: #7a5f2e; }
+.gambit-chip:focus-visible {
+  outline: 2px solid #b98a2f;
+  outline-offset: 1px;
+}
+.gambit-chip-active {
+  border-color: #1d4a5c;
+  background: color-mix(in srgb, #1d4a5c 14%, #f6efdb);
+  color: #1d3a44;
+  font-weight: 700;
+}
+
+/* A sealed order: brass edge and a warm wash — distinct from the one
+   primary (confirm), which keeps the deep-teal fill. */
+.voyage-order.gambit-order-staged {
+  border-color: #7a5f2e;
+  background: color-mix(in srgb, #e8d9ae 88%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #7a5f2e 45%, transparent);
+}
+
+.gambit-order-gold {
+  color: #7a5410;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.gambit-order-blocked {
+  color: #4d6a72;
+  font-size: var(--p8-fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.gambit-summary {
+  margin: 0;
+  font-family: var(--p8-font-instrument);
+  font-size: var(--p8-fs-xs);
+  color: #1d3a44;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.gambit-next {
+  margin: 0;
+  font-family: var(--p8-font-instrument);
+  font-size: var(--p8-fs-xs);
+  letter-spacing: 0.04em;
+  color: #14507e;
+  font-variant-numeric: tabular-nums;
+}
+
+.gambit-note {
+  margin: 0;
+  font-family: var(--p8-font-world);
+  font-size: var(--p8-fs-md);
+  color: #4d6a72;
+  text-align: center;
+}
+
+.gambit-hint {
+  margin: 0;
+  max-width: 46ch;
+  font-family: var(--p8-font-ui, var(--p8-font-instrument));
+  font-size: var(--p8-fs-xs);
+  line-height: 1.45;
+  color: #4d6a72;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gambit-chip { transition: none; }
+}
+
 /* The water cell the square board floats on. */
 .voyage-water {
   flex: 1;

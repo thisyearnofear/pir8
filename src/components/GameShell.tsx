@@ -10,6 +10,7 @@ import {
 import { useSearchParams } from "next/navigation";
 import { markGameShellMounted } from "@/lib/startupDiagnostics";
 import { isValidBlackwaterDay } from "@/lib/blackwater";
+import { isValidGambitForecast, type GambitForecastId } from "@/lib/captainsGambit";
 import { useSafeWallet } from "@/components/SafeWalletProvider";
 import { 
   useAIBattleState, 
@@ -63,13 +64,14 @@ export default function GameShell() {
     claimTerritory, 
     collectResources 
   } = useActionState();
-  const { 
-    startPracticeGame, 
+  const {
+    startPracticeGame,
     startBlackwater,
-    makePracticeMove, 
-    makePracticeAttack, 
-    makePracticeClaim, 
-    exitPracticeMode 
+    startGambit,
+    makePracticeMove,
+    makePracticeAttack,
+    makePracticeClaim,
+    exitPracticeMode
   } = usePracticeState();
   
   const {
@@ -264,6 +266,20 @@ export default function GameShell() {
     [startBlackwater, handleGameError],
   );
 
+  // Captain's Gambit: deal the paired-orders encounter inside this
+  // GameShell. Same save-sparing rule as Blackwater — the ordinary skirmish
+  // save survives underneath the voyage.
+  const handleStartGambit = useCallback(
+    (opts?: { forecast?: GambitForecastId }) => {
+      if (opts?.forecast && !isValidGambitForecast(opts.forecast)) {
+        handleGameError(new Error("Unknown voyage forecast"), "chart");
+        return;
+      }
+      startGambit(opts);
+    },
+    [startGambit, handleGameError],
+  );
+
   const searchParams = useSearchParams();
   const voyageHandledRef = useRef(false);
   useEffect(() => {
@@ -293,20 +309,62 @@ export default function GameShell() {
     startBlackwater(day);
   }, [searchParams, gameState, startBlackwater, handleGameError]);
 
+  // Captain's Gambit: honours a valid ?voyage=gambit[&forecast=id] link
+  // once. Shares the blackwater handled-ref so the two voyages can never
+  // double-fire into each other.
+  useEffect(() => {
+    if (voyageHandledRef.current) return;
+    if (searchParams.get("voyage") !== "gambit") return;
+    // Consume the link before checking state so a provider remount after
+    // the match (or a later exit) cannot re-launch it.
+    voyageHandledRef.current = true;
+    const forecastParam = searchParams.get("forecast");
+    // Strip only the voyage params, preserving anything else on the URL.
+    const url = new URL(window.location.href);
+    url.searchParams.delete("voyage");
+    url.searchParams.delete("forecast");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    // An empty or unknown `forecast=` is malformed, not canonical — refuse
+    // the voyage rather than silently dealing the scripted chart.
+    if (forecastParam !== null && !isValidGambitForecast(forecastParam)) {
+      handleGameError(
+        new Error(
+          forecastParam === ""
+            ? "Unknown voyage forecast"
+            : `Unknown voyage forecast: ${forecastParam}`,
+        ),
+        "chart",
+      );
+      return;
+    }
+    // Never hijack a match already in progress.
+    if (gameState) return;
+    startGambit({ forecast: forecastParam ?? undefined });
+  }, [searchParams, gameState, startGambit, handleGameError]);
+
   // Scenario endings stay inside the scenario: Play again deals the same
-  // day's chart, and returning to harbor exits practice cleanly.
-  const isScenario = gameState?.scenario?.id === "blackwater";
+  // chart (a fresh seed for the gambit, the same day for Blackwater), and
+  // returning to harbor exits practice cleanly.
+  const scenario = gameState?.scenario;
+  const isScenario = !!scenario;
   // An active rules-v2 match is the whole table: hide the page header and
   // practice banner so nothing covers the chart.
   const isVoyageActive =
     !!gameState &&
     gameState.rulesVersion === 2 &&
     gameState.gameStatus === "active";
-  const onVictoryNewGame = isScenario
-    ? () => {
-        startBlackwater(gameState?.scenario?.day);
-      }
-    : handleNewGame;
+  const onVictoryNewGame =
+    scenario?.id === "gambit"
+      ? () => {
+          // Battle again deals a FRESH seed under the same forecast — never
+          // a replay of the same script.
+          startGambit({ forecast: scenario.forecast });
+        }
+      : scenario?.id === "blackwater"
+        ? () => {
+            startBlackwater(scenario.day);
+          }
+        : handleNewGame;
   const onVictoryReturnToLobby = isScenario
     ? exitPracticeMode
     : handleReturnToLobby;
@@ -622,6 +680,12 @@ export default function GameShell() {
       // the tapped ship so a click in ambush range always lands a blow.
       // Round-2 playtest: these taps evaporated without a word.
       if (ship.id.startsWith("AI_")) {
+        // Captain's Gambit seals every order in the console — a tap on the
+        // rival is never a silent broadside outside the paired reveal.
+        if (gameState?.scenario?.id === "gambit") {
+          handleGameEvent("Orders are sealed in the console below the chart.");
+          return;
+        }
         const humanPlayer = gameState?.players.find(
           (p: any) => !p.publicKey.startsWith("AI_"),
         );
@@ -817,6 +881,7 @@ export default function GameShell() {
               onAIBattle={openAIBattleModal}
               onInstantWatch={handleInstantWatch}
               onStartBlackwater={handleStartBlackwater}
+              onStartGambit={handleStartGambit}
               onOpenReferral={() => openSocialModal("referral")}
               onOpenLeaderboard={() => openSocialModal("leaderboard")}
             />

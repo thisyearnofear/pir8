@@ -262,6 +262,27 @@ export default async function ProofPage({
               — practice mode stays off-chain; nothing here claims otherwise.
             </li>
           </ul>
+          {signature === REQUEST_SIGNATURE && (
+            <p style={{ margin: "12px 0 0", fontSize: 14 }}>
+              <Link
+                href="/?voyage=gambit&forecast=808343884"
+                style={{
+                  display: "inline-block",
+                  padding: "8px 16px",
+                  border: "1px solid #4fb8a8",
+                  borderRadius: 999,
+                  color: "#8fd6c2",
+                  textDecoration: "none",
+                }}
+              >
+                Sail this forecast
+              </Link>{" "}
+              <span style={{ color: "#b8ab8a", fontSize: 13 }}>
+                Practice these recorded Calm conditions locally — a what-if encounter,
+                not an on-chain match.
+              </span>
+            </p>
+          )}
           {request !== undefined && (
             <p style={{ margin: "10px 0 0", fontSize: 13 }}>
               <Link href="/proof" style={{ color: "#4fb8a8" }}>

@@ -18,8 +18,15 @@ import {
   BLACKWATER_TIDE,
   BLACKWATER_REEF,
   blackwaterScores,
-  type BlackwaterRoute,
 } from "@/lib/blackwater";
+import type { RouteMarker } from "../PirateMap";
+import {
+  GAMBIT_TIDE,
+  gambitScores,
+  gambitOrderOptions,
+  gambitWeatherForRound,
+  type GambitOrderOption,
+} from "@/lib/captainsGambit";
 import { TERRITORY_RESOURCE_GENERATION } from "@/types/game";
 import { usePirateGameStore } from "@/store/gameStore";
 import { useSafeWallet } from "@/components/SafeWalletProvider";
@@ -109,7 +116,7 @@ interface VoyageLedgerProps {
   /** Opens the full ship-orders menu drawer owned by the layout. */
   onOpenMenu?: () => void;
   /** Route offers shared with the chart — derived once in the layout. */
-  routeOptions?: BlackwaterRoute[];
+  routeOptions?: RouteMarker[];
 }
 
 export default function VoyageLedger({
@@ -134,6 +141,11 @@ export default function VoyageLedger({
   );
   const passPracticeTurn = usePirateGameStore((s) => s.passPracticeTurn);
   const interceptRoute = usePirateGameStore((s) => s.interceptRoute);
+  const selectShip = usePirateGameStore((s) => s.selectShip);
+  const gambitStagedOrders = usePirateGameStore((s) => s.gambitStagedOrders);
+  const stageGambitOrder = usePirateGameStore((s) => s.stageGambitOrder);
+  const unstageGambitOrder = usePirateGameStore((s) => s.unstageGambitOrder);
+  const confirmGambitOrders = usePirateGameStore((s) => s.confirmGambitOrders);
   const wallet = useSafeWallet();
   const { muted } = useSoundSettings();
   const [interceptError, setInterceptError] = useState<string | null>(null);
@@ -250,12 +262,102 @@ export default function VoyageLedger({
   const sloopOnRoute =
     onRoute && (onRoute.type === "port" || onRoute.type === "treasure");
 
-  const scores = scenario ? blackwaterScores(gameState) : null;
+  const isGambit = scenario?.id === "gambit";
+  const scores = scenario
+    ? isGambit
+      ? gambitScores(gameState)
+      : blackwaterScores(gameState)
+    : null;
   const canAct =
     isBlackwater &&
     isMyTurn &&
     !isSpectator &&
     tide?.publicKey === human?.publicKey;
+
+  // ---- Captain's Gambit: the paired-orders console ---------------------
+  // Reef's sealed plan is never read here — the console only ever shows
+  // Tide's own ships, their valid orders and what the player has staged.
+  const gambit = useMemo(() => {
+    if (!isGambit) return null;
+    const tidePlayer =
+      gameState.players.find((p) => p.publicKey === GAMBIT_TIDE) ?? null;
+    const livingShips =
+      tidePlayer?.ships.filter((s) => s.health > 0) ?? [];
+    const options =
+      gameState.gameStatus === "active"
+        ? gambitOrderOptions(gameState, GAMBIT_TIDE)
+        : [];
+    const selectedEntry = selectedShipId
+      ? (options.find((o) => o.shipId === selectedShipId) ?? null)
+      : null;
+    const allStaged =
+      livingShips.length > 0 &&
+      livingShips.every((s) => gambitStagedOrders[s.id]);
+    const summary = livingShips
+      .map((ship) => {
+        const name = ship.type === "sloop" ? "Sloop" : "Frigate";
+        const staged = gambitStagedOrders[ship.id];
+        if (!staged) return `${name}: unsealed`;
+        const entry = options.find((o) => o.shipId === ship.id);
+        const match = entry?.orders.find(
+          (o) =>
+            o.kind === staged.kind &&
+            o.coordinate === staged.coordinate &&
+            o.targetShipId === staged.targetShipId,
+        );
+        return `${name}: ${match?.label ?? staged.kind}`;
+      })
+      .join(" · ");
+    return { tidePlayer, livingShips, options, selectedEntry, allStaged, summary };
+  }, [isGambit, gameState, selectedShipId, gambitStagedOrders]);
+
+  // Weather lookahead: the rate the NEXT round will pay, shown before the
+  // orders lock whenever it moves. Never rendered for the final round.
+  const gambitForecast = scenario?.id === "gambit" ? scenario.forecast : undefined;
+  const gambitNext = useMemo(() => {
+    if (
+      !isGambit ||
+      !gambitForecast ||
+      gameState.gameStatus !== "active" ||
+      gameState.turnNumber >= rounds
+    )
+      return null;
+    const nextWeather = gambitWeatherForRound(
+      gambitForecast,
+      gameState.turnNumber + 1,
+    );
+    const nextRate = portGold(nextWeather ?? null);
+    const currentType =
+      (gameState.globalWeather?.duration ?? 0) > 0
+        ? gameState.globalWeather?.type
+        : undefined;
+    if (nextWeather?.type === currentType && nextRate === rate) return null;
+    const label = nextWeather
+      ? (WEATHER_LABEL[nextWeather.type]?.label ?? nextWeather.type)
+      : "Clear";
+    return { label, rate: nextRate };
+  }, [isGambit, gambitForecast, gameState, rounds, rate]);
+
+  const toggleGambitOrder = (shipId: string, opt: GambitOrderOption) => {
+    if (!opt.valid) return;
+    const staged = gambitStagedOrders[shipId];
+    if (
+      staged &&
+      staged.kind === opt.kind &&
+      staged.coordinate === opt.coordinate &&
+      staged.targetShipId === opt.targetShipId
+    ) {
+      // Tapping a sealed order again breaks the seal.
+      unstageGambitOrder(shipId);
+      return;
+    }
+    stageGambitOrder({
+      shipId,
+      kind: opt.kind,
+      ...(opt.coordinate ? { coordinate: opt.coordinate } : {}),
+      ...(opt.targetShipId ? { targetShipId: opt.targetShipId } : {}),
+    });
+  };
 
   // The chart marks the same offers — unsurveyed routes stay off the
   // console just as they stay off the map.
@@ -291,12 +393,18 @@ export default function VoyageLedger({
   };
 
   // ---- helm strings
-  const helmTitle = scenario ? "Blackwater" : "Voyage";
-  const helmSub = scenario
-    ? "Scripted practice"
-    : isPracticeMode
-      ? "Practice voyage"
-      : "On-chain voyage";
+  const helmTitle = isGambit
+    ? "Captain's Gambit"
+    : scenario
+      ? "Blackwater"
+      : "Voyage";
+  const helmSub = isGambit
+    ? "Practice · paired orders"
+    : scenario
+      ? "Scripted practice"
+      : isPracticeMode
+        ? "Practice voyage"
+        : "On-chain voyage";
   const turnOwner = isSpectator
     ? gameState.players[gameState.currentPlayerIndex]?.username ?? "—"
     : isMyTurn
@@ -312,6 +420,20 @@ export default function VoyageLedger({
   let prompt: ReactNode;
   if (previewRoute) {
     prompt = `${previewRoute.gold}g · ${previewRoute.blocked}g if blocked`;
+  } else if (isGambit) {
+    // One question at a time: the fresh receipt first, then the staging
+    // state. Reef's plan is never part of the question.
+    prompt = gambit?.allStaged
+      ? "Every order sealed — confirm when ready."
+      : receipt && receipt.denied > 0
+        ? `Reef intercepted ${receipt.denied}g.`
+        : receipt && receipt.salvage > 0
+          ? `Salvaged ${receipt.salvage}g.`
+          : receipt && receipt.gold > 0
+            ? `The port paid +${receipt.gold}g.`
+            : receipt
+              ? "No route paid out."
+              : "Give each ship its order.";
   } else if (!isMyTurn || isSpectator) {
     prompt = scenario ? "Resolving…" : `${turnOwner}`;
   } else if (showScenarioOrders && reefSloop && tideFrigate) {
@@ -351,6 +473,115 @@ export default function VoyageLedger({
 
   const showPreview = (r: { coordinate: string }) =>
     preview === r.coordinate;
+
+  // ---- gambit console body ---------------------------------------------
+  // Built ahead of the JSX so the selected ship id narrows cleanly into the
+  // order-button closures. Ship chips select in the store (the chart marks
+  // the same ship's targets); order buttons only stage — nothing commits
+  // until the one primary confirmation.
+  let gambitBody: ReactNode = null;
+  if (isGambit && gambit) {
+    const entry = gambit.selectedEntry;
+    const shipId = entry?.shipId ?? null;
+    gambitBody = (
+      <div className="gambit-console">
+        <div className="gambit-ships" role="group" aria-label="Tide ships">
+          {gambit.livingShips.map((ship) => (
+            <button
+              key={ship.id}
+              type="button"
+              className={`gambit-chip${selectedShipId === ship.id ? " gambit-chip-active" : ""}`}
+              aria-pressed={selectedShipId === ship.id}
+              onClick={() =>
+                selectShip(selectedShipId === ship.id ? null : ship.id)
+              }
+            >
+              {ship.type === "sloop" ? "Sloop" : "Frigate"} ·{" "}
+              {ship.position.x},{ship.position.y}
+            </button>
+          ))}
+        </div>
+
+        {entry && shipId ? (
+          <div className="voyage-choices">
+            {entry.orders.map((opt) => {
+              const stagedOrder = gambitStagedOrders[shipId];
+              const isStaged =
+                !!stagedOrder &&
+                stagedOrder.kind === opt.kind &&
+                stagedOrder.coordinate === opt.coordinate &&
+                stagedOrder.targetShipId === opt.targetShipId;
+              return (
+                <button
+                  key={`${opt.kind}:${opt.coordinate ?? ""}:${opt.targetShipId ?? ""}`}
+                  type="button"
+                  className={`voyage-order${isStaged ? " gambit-order-staged" : ""}`}
+                  disabled={!opt.valid}
+                  title={!opt.valid ? opt.reason : undefined}
+                  aria-label={
+                    !opt.valid && opt.reason
+                      ? `${opt.label} — ${opt.reason}`
+                      : opt.label
+                  }
+                  aria-pressed={isStaged}
+                  onClick={() => toggleGambitOrder(shipId, opt)}
+                >
+                  {isStaged && <Icon name="check" size={13} />}
+                  {opt.label}
+                  {typeof opt.gold === "number" && (
+                    <span className="gambit-order-gold">+{opt.gold}g</span>
+                  )}
+                  {typeof opt.blockedGold === "number" && (
+                    <span className="gambit-order-blocked">
+                      {opt.blockedGold}g if blocked
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ) : gambit.livingShips.length > 0 ? (
+          <p className="gambit-note">Select a ship to seal its order.</p>
+        ) : null}
+
+        {gambit.livingShips.length > 0 && (
+          <>
+            <p className="gambit-summary">{gambit.summary}</p>
+            <div className="voyage-choices">
+              <button
+                type="button"
+                className="voyage-order voyage-order-strong"
+                disabled={!gambit.allStaged}
+                title={
+                  gambit.allStaged
+                    ? "Reveal both captains' plans"
+                    : "Seal an order for every living ship first"
+                }
+                onClick={() => confirmGambitOrders()}
+              >
+                Confirm orders
+              </button>
+            </div>
+          </>
+        )}
+
+        {gambitNext && (
+          <p className="gambit-next">
+            Next: {gambitNext.label} · {gambitNext.rate}g/port
+          </p>
+        )}
+        {gameState.turnNumber === 1 && (
+          <p className="gambit-hint">
+            Seal both orders — Reef seals theirs first.{" "}
+            {gambitForecast === "scripted"
+              ? "Scripted practice"
+              : "A what-if on a recorded devnet forecast"}{" "}
+            — nothing is written on-chain.
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <>
@@ -440,6 +671,10 @@ export default function VoyageLedger({
         <p className="voyage-prompt" aria-live="polite">
           {prompt}
         </p>
+        {isGambit ? (
+          gambitBody
+        ) : (
+        <>
         <div className="voyage-choices">
           {/* R1: sink the picket sloop */}
           {showScenarioOrders && reefSloop && tideFrigate && (
@@ -538,6 +773,8 @@ export default function VoyageLedger({
             {interceptError ?? `Intercept ordered: ${myOrder}`}
           </p>
         )}
+        </>
+        )}
       </div>
       )}
 
@@ -561,9 +798,15 @@ export default function VoyageLedger({
         </div>
 
         <p className="voyage-sub">
-          {scenario
-            ? `Most gold after ${rounds} rounds · scripted practice${scenario.day !== "blackwater" ? ` · ${scenario.day}` : ""}`
-            : "Route economy · ports pay at the round wrap"}
+          {scenario?.id === "gambit"
+            ? `Most gold after ${rounds} rounds · ${
+                scenario.forecast === "scripted"
+                  ? "scripted practice · simulated secrecy"
+                  : "recorded devnet forecast · a what-if, not an on-chain match"
+              }`
+            : scenario?.id === "blackwater"
+              ? `Most gold after ${rounds} rounds · scripted practice${scenario.day !== "blackwater" ? ` · ${scenario.day}` : ""}`
+              : "Route economy · ports pay at the round wrap"}
         </p>
 
         {receipt && (
@@ -606,9 +849,11 @@ export default function VoyageLedger({
         <section aria-label="Interception" className="voyage-logbook-sec">
           <h3>Interception</h3>
           <p>
-            {scenario
-              ? "Simulated interception. Orders are public."
-              : "Interception orders are public."}
+            {isGambit
+              ? "Simulated interception. Both captains seal their orders in secret — neither plan is shown before the reveal."
+              : scenario
+                ? "Simulated interception. Orders are public."
+                : "Interception orders are public."}
           </p>
         </section>
 
@@ -639,7 +884,7 @@ export default function VoyageLedger({
           </section>
         )}
 
-        {scenario && isMyTurn && !isSpectator && (
+        {scenario && !isGambit && isMyTurn && !isSpectator && (
           <section aria-label="Pass turn" className="voyage-logbook-sec">
             <button
               type="button"

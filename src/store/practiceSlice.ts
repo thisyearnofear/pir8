@@ -8,6 +8,11 @@ import {
   blackwaterRivalAction,
   BLACKWATER_RNG,
 } from "../lib/blackwater";
+import {
+  startGambit as dealGambit,
+  resolveGambitRound,
+  GAMBIT_TIDE,
+} from "../lib/captainsGambit";
 
 const PRACTICE_GAME_STORAGE_KEY = "pir8_practice_game_v2";
 // v2 invalidates every pre-hackathon save: old shapes could resume mid-AI-turn
@@ -191,6 +196,7 @@ export const createPracticeSlice: StateCreator<
   currentAIReasoning: null,
   aiDecisionCallback: null,
   aiReasoningHistory: [],
+  gambitStagedOrders: {},
 
   startPracticeGame: (humanPlayer, difficulty = "pirate") => {
     bumpAiTickToken();
@@ -201,6 +207,7 @@ export const createPracticeSlice: StateCreator<
           gameState: savedGame,
           gameMode: "practice",
           selectedShipId: null,
+          gambitStagedOrders: {},
           scannedCoordinates: new Set(),
           scanChargesRemaining: 3,
           showMessage: "Resumed your practice battle!",
@@ -243,6 +250,7 @@ export const createPracticeSlice: StateCreator<
         gameState: practiceGame,
         gameMode: "practice",
         selectedShipId: null,
+        gambitStagedOrders: {},
         scannedCoordinates: initialScanned,
         scanChargesRemaining: 3,
         showMessage: wasInvalid
@@ -262,6 +270,10 @@ export const createPracticeSlice: StateCreator<
 
   makePracticeMove: (shipId, toX, toY) => {
     const { gameState, gameMode, isAIvsAIMode } = get();
+    // Captain's Gambit never moves through the sequential practice actions:
+    // orders are staged per ship and resolve in pairs inside
+    // confirmGambitOrders. A stray tap is a no-op, never a free move.
+    if (gameState?.scenario?.id === "gambit") return false;
     if (
       !gameState ||
       gameMode !== "practice" ||
@@ -313,6 +325,10 @@ export const createPracticeSlice: StateCreator<
 
   makePracticeAttack: (shipId, targetShipId) => {
     const { gameState, gameMode, isAIvsAIMode } = get();
+    // Captain's Gambit never moves through the sequential practice actions:
+    // orders are staged per ship and resolve in pairs inside
+    // confirmGambitOrders. A stray tap is a no-op, never a free move.
+    if (gameState?.scenario?.id === "gambit") return false;
     if (
       !gameState ||
       gameMode !== "practice" ||
@@ -374,6 +390,10 @@ export const createPracticeSlice: StateCreator<
 
   makePracticeClaim: (shipId) => {
     const { gameState, gameMode, isAIvsAIMode } = get();
+    // Captain's Gambit never moves through the sequential practice actions:
+    // orders are staged per ship and resolve in pairs inside
+    // confirmGambitOrders. A stray tap is a no-op, never a free move.
+    if (gameState?.scenario?.id === "gambit") return false;
     if (
       !gameState ||
       gameMode !== "practice" ||
@@ -442,6 +462,7 @@ export const createPracticeSlice: StateCreator<
         gameMode: "practice",
         isAIvsAIMode: false,
         selectedShipId: null,
+        gambitStagedOrders: {},
         scannedCoordinates: initialScanned,
         scanChargesRemaining: 3,
         // The ledger already carries this line — a toast would cover the
@@ -457,8 +478,114 @@ export const createPracticeSlice: StateCreator<
     }
   },
 
+  startGambit: (opts) => {
+    bumpAiTickToken();
+    try {
+      const scenario = dealGambit(opts);
+
+      // The scenario chart is fully surveyed — same chart the captains
+      // would share on a challenge link. Fog stays on ordinary skirmishes.
+      const initialScanned = new Set<string>(
+        scenario.gameMap.cells.flat().map((cell) => cell.coordinate),
+      );
+
+      set({
+        gameState: scenario,
+        gameMode: "practice",
+        isAIvsAIMode: false,
+        selectedShipId: null,
+        gambitStagedOrders: {},
+        scannedCoordinates: initialScanned,
+        scanChargesRemaining: 3,
+        // The ledger already carries this line — a toast would cover the
+        // forecast and the R1 controls.
+        showMessage: null,
+      });
+      // No startTurn, no AI tick: the gambit is not turn-based. Both
+      // captains resolve together inside confirmGambitOrders, so there is
+      // no decision clock and nothing ever schedules processAITurn here.
+      return true;
+    } catch (error) {
+      console.error("Failed to start Captain's Gambit:", error);
+      set({ error: "Failed to start Captain's Gambit" });
+      return false;
+    }
+  },
+
+  stageGambitOrder: (order) => {
+    const { gameState, gameMode } = get();
+    if (
+      !gameState ||
+      gameMode !== "practice" ||
+      gameState.scenario?.id !== "gambit" ||
+      gameState.gameStatus !== "active"
+    )
+      return;
+    // One staged order per ship — a new choice replaces the old seal.
+    set({
+      gambitStagedOrders: {
+        ...get().gambitStagedOrders,
+        [order.shipId]: order,
+      },
+    });
+  },
+
+  unstageGambitOrder: (shipId) => {
+    const { gameState, gameMode, gambitStagedOrders } = get();
+    if (
+      !gameState ||
+      gameMode !== "practice" ||
+      gameState.scenario?.id !== "gambit" ||
+      !(shipId in gambitStagedOrders)
+    )
+      return;
+    const next = { ...gambitStagedOrders };
+    delete next[shipId];
+    set({ gambitStagedOrders: next });
+  },
+
+  confirmGambitOrders: () => {
+    const { gameState, gameMode, gambitStagedOrders } = get();
+    if (
+      !gameState ||
+      gameMode !== "practice" ||
+      gameState.scenario?.id !== "gambit" ||
+      gameState.gameStatus !== "active"
+    )
+      return false;
+
+    // Every living Tide ship needs a sealed order; a dead ship needs none.
+    const tide = gameState.players.find((p) => p.publicKey === GAMBIT_TIDE);
+    if (!tide) return false;
+    const living = tide.ships.filter((s) => s.health > 0);
+    if (living.length === 0) return false;
+    if (!living.every((s) => gambitStagedOrders[s.id])) return false;
+
+    const orders = living.map((s) => gambitStagedOrders[s.id]!);
+    try {
+      // Synchronous and pure: both captains' plans, settlement, weather
+      // advance and completion resolve in this one step. No turn timer,
+      // no scheduling — processAITurn never runs for a gambit.
+      const resolved = resolveGambitRound(gameState, orders);
+      set({
+        gameState: resolved,
+        gambitStagedOrders: {},
+        selectedShipId: null,
+      });
+      return true;
+    } catch (error) {
+      console.error("Failed to resolve the gambit round:", error);
+      noticeFailure(set, get, "The orders could not be resolved — seal them again.");
+      return false;
+    }
+  },
+
   makePracticeIntercept: (shipId, coordinate) => {
     const { gameState, gameMode, isAIvsAIMode } = get();
+    // Captain's Gambit never moves through the sequential practice actions:
+    // orders are staged per ship and resolve in pairs inside
+    // confirmGambitOrders. A stray tap is a no-op, never a free move.
+    if (gameState?.scenario?.id === "gambit") return false;
     if (
       !gameState ||
       gameMode !== "practice" ||
@@ -510,6 +637,10 @@ export const createPracticeSlice: StateCreator<
 
   passPracticeTurn: () => {
     const { gameState, gameMode, isAIvsAIMode } = get();
+    // Captain's Gambit never moves through the sequential practice actions:
+    // orders are staged per ship and resolve in pairs inside
+    // confirmGambitOrders. A stray tap is a no-op, never a free move.
+    if (gameState?.scenario?.id === "gambit") return false;
     if (
       !gameState ||
       gameMode !== "practice" ||
@@ -551,6 +682,11 @@ export const createPracticeSlice: StateCreator<
     } = get();
 
     if (!gameState || gameMode !== "practice" || gameState.gameStatus === "completed") return;
+
+    // Captain's Gambit is never turn-based: resolution is synchronous inside
+    // confirmGambitOrders and nothing schedules ticks for it. This guard is
+    // defense in depth — a stray queued tick must die here, not act.
+    if (gameState.scenario?.id === "gambit") return;
 
     // Quiet expiry for a missed ambush window — the trail goes cold.
     const flagged = gameState as any;
@@ -733,6 +869,7 @@ export const createPracticeSlice: StateCreator<
       gameState: null,
       gameMode: "on-chain",
       selectedShipId: null,
+      gambitStagedOrders: {},
       scannedCoordinates: new Set(),
       scanChargesRemaining: 3,
       isAIvsAIMode: false,
@@ -777,6 +914,7 @@ export const createPracticeSlice: StateCreator<
         isAIvsAIMode: true,
         playbackSpeed: speed,
         selectedShipId: null,
+        gambitStagedOrders: {},
         scannedCoordinates: new Set(),
         scanChargesRemaining: 3,
         showMessage: `⚔️ AI Battle: ${difficulty1} vs ${difficulty2}!`,

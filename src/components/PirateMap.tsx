@@ -13,6 +13,14 @@ import { buildCellAriaLabel } from "@/lib/cellAccessibility";
 import dynamic from "next/dynamic";
 import type { BlackwaterRoute } from "@/lib/blackwater";
 import type { RoundIncome } from "@/types/game";
+
+/**
+ * Route destination marker — the blackwater shape widened to any label so
+ * scenario order targets (Captain's Gambit capture/salvage/intercept/sail)
+ * can ride the same flag/preview channel. Blackwater's own "Port"/"Wreck"
+ * labels remain valid values.
+ */
+export type RouteMarker = Omit<BlackwaterRoute, "name"> & { name: string };
 import type { ChartCell, ChartShip } from "./chart/ChartStage";
 import { useCameraMode } from "@/lib/voyageCamera";
 import { useResponsiveSafe } from "@/contexts/ResponsiveContext";
@@ -65,8 +73,8 @@ interface PirateMapProps {
    * toggle stowed in the logbook, and route destinations marked on cells.
    */
   voyage?: boolean;
-  /** Offered route destinations (shared blackwaterRoutes derivation). */
-  routeOptions?: BlackwaterRoute[];
+  /** Offered route destinations (shared scenario route derivation). */
+  routeOptions?: RouteMarker[];
   /** Destination currently being previewed (dotted route + gold outline). */
   routePreview?: string | null;
   /** Latest confirmed round receipt — powers the settlement flourishes. */
@@ -408,7 +416,7 @@ export default function PirateMap({
   // Offered route destinations, only on surveyed water — hidden intel stays
   // hidden even from the price flags.
   const routeByCoord = useMemo(() => {
-    const map = new Map<string, BlackwaterRoute>();
+    const map = new Map<string, RouteMarker>();
     for (const r of routeOptions ?? []) {
       if (visibility.getCoordinateIntel(r.coordinate) === "current") {
         map.set(r.coordinate, r);
@@ -963,14 +971,23 @@ export default function PirateMap({
             nodes and ran an animate-pulse per contested cell. */}
         {null}
 
-        {/* Dotted route preview: sloop to the selected destination only.
-            Non-interactive — it announces, never orders. */}
+        {/* Dotted route preview: the ship the order belongs to, to the
+            selected destination only. Non-interactive — it announces, never
+            orders. In Blackwater nothing is selected when routes offer, so
+            the fallback sloop keeps the original picture. */}
         {routePreview && (() => {
-          const sloop = visibleShips.find(
-            (s) => s.health > 0 && s.type === "sloop" && isMyShip(s),
-          );
+          const origin =
+            (selectedShipId
+              ? visibleShips.find(
+                  (s) =>
+                    s.id === selectedShipId && s.health > 0 && isMyShip(s),
+                )
+              : undefined) ??
+            visibleShips.find(
+              (s) => s.health > 0 && s.type === "sloop" && isMyShip(s),
+            );
           const dest = routeByCoord.get(routePreview);
-          if (!sloop || !dest) return null;
+          if (!origin || !dest) return null;
           const [dx, dy] = dest.coordinate.split(",").map(Number);
           return (
             <svg
@@ -980,8 +997,8 @@ export default function PirateMap({
               aria-hidden="true"
             >
               <line
-                x1={sloop.position.x + 0.5}
-                y1={sloop.position.y + 0.5}
+                x1={origin.position.x + 0.5}
+                y1={origin.position.y + 0.5}
                 x2={(dx ?? 0) + 0.5}
                 y2={(dy ?? 0) + 0.5}
               />

@@ -25,6 +25,7 @@ import { Haptic } from '@/utils/haptics';
 import { GameState, Ship, Player } from '@/types/game';
 import { portGold } from '@/lib/engine/weather';
 import { blackwaterRoutes, BLACKWATER_TIDE } from '@/lib/blackwater';
+import { gambitRouteMarkers } from './gambitMarkers';
 
 interface MobileGameLayoutProps {
   // Game state
@@ -121,13 +122,15 @@ export function MobileGameLayout({
 
   const isVoyage = gameState.rulesVersion === 2;
   const isScenario = !!gameState.scenario;
-  const routeOptions = useMemo(
-    () =>
-      isVoyage && isMyTurn && !isSpectator && !selectedShipId
-        ? blackwaterRoutes(gameState)
-        : [],
-    [isVoyage, isMyTurn, isSpectator, selectedShipId, gameState],
-  );
+  // Captain's Gambit inverts the blackwater rule: the markers are the
+  // SELECTED ship's sealed-order targets, empty until a ship is picked.
+  const routeOptions = useMemo(() => {
+    if (!isVoyage || !isMyTurn || isSpectator) return [];
+    if (gameState.scenario?.id === 'gambit') {
+      return gambitRouteMarkers(gameState, selectedShipId);
+    }
+    return !selectedShipId ? blackwaterRoutes(gameState) : [];
+  }, [isVoyage, isMyTurn, isSpectator, selectedShipId, gameState]);
 
   const allShips = gameState.players
     ? gameState.players.flatMap((p) => p.ships || []).filter((s) => s.health > 0)
@@ -226,7 +229,12 @@ export function MobileGameLayout({
           voyage={isVoyage}
           blackwater={isScenario && isPracticeMode && !isSpectator}
           receipt={
-            isScenario && isPracticeMode && !isSpectator
+            // Settlement flourishes are painted at the canonical Blackwater
+            // berths — blackwater-only. The broadside closeup is
+            // event-driven and plays in the gambit too.
+            gameState.scenario?.id === 'blackwater' &&
+            isPracticeMode &&
+            !isSpectator
               ? gameState.lastIncome?.[BLACKWATER_TIDE]
               : undefined
           }

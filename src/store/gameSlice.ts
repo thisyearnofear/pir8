@@ -36,7 +36,13 @@ export const createGameSlice: StateCreator<PirateGameStore, [], [], GameSlice> =
     if (!current) return false;
     // Practice turn ownership is game-state-derived: the helm is yours whenever
     // a non-AI player holds it. Guest practice has no wallet at all.
-    if (gameMode === "practice") return !current.publicKey.startsWith("AI_");
+    if (gameMode === "practice") {
+      // Captain's Gambit has no turn rotation at all: the planning phase is
+      // always open to the human captain until the orders are confirmed,
+      // regardless of which seat the index nominally points at.
+      if (gameState.scenario?.id === "gambit") return true;
+      return !current.publicKey.startsWith("AI_");
+    }
     if (!walletPk) return false;
     return current.publicKey === walletPk;
   },

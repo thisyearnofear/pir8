@@ -158,8 +158,17 @@ export interface GameState {
   lastIncome?: Record<string, RoundIncome>;
   /** Every settled round's receipts, oldest first (scenario matches only). */
   incomeHistory?: Record<string, RoundIncome>[];
-  /** Named scenario configuration (Blackwater). */
-  scenario?: { id: "blackwater"; day: string; rounds: number };
+  /** Named scenario configuration (Blackwater or Captain's Gambit). */
+  scenario?:
+    | { id: "blackwater"; day: string; rounds: number }
+    | {
+        id: "gambit";
+        seed: number;
+        forecast: "scripted" | "808343884";
+        rounds: number;
+        /** Never present; keeps legacy Blackwater-only UI property access type-safe. */
+        day?: never;
+      };
   /** Forecast waiting to activate at the next round boundary (chain Voyage). */
   queuedWeather?: WeatherEffect;
   // CLIENT-ONLY: currentPhase, pendingActions, globalWeather, eventLog, turnTimeRemaining are not on-chain
