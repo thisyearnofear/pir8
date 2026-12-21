@@ -1314,20 +1314,40 @@ export function resolveGambitRound(
 // UI-support analysis helpers
 // ---------------------------------------------------------------------------
 
-function projectedPortPayouts(
+/**
+ * Forecast-aware port projection. The encounter's weather schedule is known
+ * before the first order — the console even names next round's sky — so a
+ * projection priced at the current rate would teach the wrong lesson: a
+ * port capturing into the scripted storm is worth barely half its trade-wind
+ * face value. Sum the rate each remaining settlement will actually pay.
+ * `blocked` drops the first settlement — one interception, one payout.
+ */
+function projectedPortGold(
   state: GameState,
   ship: Ship,
-  coordinate: string): number {
+  coordinate: string,
+): { gold: number; blocked: number } {
   const target = parseBoardCoordinate(coordinate, state.gameMap.size);
-  if (!target) return 0;
+  if (!target) return { gold: 0, blocked: 0 };
   const distance = calculateDistance(ship.position, target);
   const legs = distance === 0 ? 0 : Math.ceil(distance / ship.speed);
   const arrivalRound = state.turnNumber + Math.max(0, legs - 1);
-  // Conservative UI accounting: even an arrival this resolution is counted as
-  // arriving at the next settlement, matching the route-preview convention.
   const conservativeArrival = Math.max(arrivalRound, state.turnNumber + 1);
   const rounds = state.scenario?.id === "gambit" ? state.scenario.rounds : GAMBIT_ROUNDS;
-  return Math.max(0, rounds - conservativeArrival + 1);
+  const forecast =
+    state.scenario?.id === "gambit" ? state.scenario.forecast : "scripted";
+
+  let gold = 0;
+  let firstRate: number | null = null;
+  for (let round = conservativeArrival; round <= rounds; round++) {
+    const rate = portGold(gambitWeatherForRound(forecast, round) ?? null);
+    if (firstRate === null) firstRate = rate;
+    gold += rate;
+  }
+  return {
+    gold,
+    blocked: firstRate === null ? 0 : gold - firstRate,
+  };
 }
 
 function sailPreviewOptions(
@@ -1379,7 +1399,6 @@ export function gambitOrderOptions(
     (candidate) => candidate.publicKey !== playerKey,
   );
   const routes = routeCells(state);
-  const portRate = portGold(state.globalWeather);
 
   return player.ships
     .filter((ship) => ship.type === "sloop" || ship.type === "frigate")
@@ -1391,7 +1410,7 @@ export function gambitOrderOptions(
       if (ship.type === "sloop") {
         for (const cell of routes.filter((route) => route.type === "port")) {
           const own = cell.owner === playerKey;
-          const payouts = projectedPortPayouts(state, ship, cell.coordinate);
+          const projection = projectedPortGold(state, ship, cell.coordinate);
           orders.push({
             kind: "capture",
             coordinate: cell.coordinate,
@@ -1400,8 +1419,8 @@ export function gambitOrderOptions(
                 ? `Capture your own port at ${cell.coordinate}`
                 : `Capture the enemy port at ${cell.coordinate}`
               : `Capture the neutral port at ${cell.coordinate}`,
-            gold: own ? undefined : portRate * payouts,
-            blockedGold: own ? undefined : portRate * Math.max(0, payouts - 1),
+            gold: own ? undefined : projection.gold,
+            blockedGold: own ? undefined : projection.blocked,
             valid: alive && !own,
             reason: !alive
               ? "Ship is sunk"
