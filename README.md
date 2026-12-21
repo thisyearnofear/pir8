@@ -4,7 +4,7 @@
 
 **✅ LIVE ON DEVNET**: `2TZwkCc8ffz7NGWYF3koXyRm75DHq9VL9kvHxXZu8kLy`
 
-Command a fleet on a 10x10 sea. Start a skirmish without a wallet, scout rivals and fight for productive territory. [The Living Treasure Sea](./docs/VISION.md) is our plan for weather, trade and hidden orders in that same game.
+Command a fleet on a living sea. **Set Sail** deals Captain's Gambit — a five-round paired-orders encounter against a rival captain: seal each ship's order, reveal both plans together, and finish with the most gold while weather reprices every route. No wallet, no tutorial pages. [The Living Treasure Sea](./docs/VISION.md) is the wider plan for weather, trade and hidden orders in that same game.
 
 [![Solana](https://img.shields.io/badge/Solana-Devnet-9945FF)](https://solana.com)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org)
@@ -57,7 +57,7 @@ cp .env.local.example .env.local
 pnpm run dev
 ```
 
-Open [the game](http://localhost:3000/) and choose **Set Sail** for the Battle of Blackwater, **Daily Storm**, **Watch a Battle** or use the harbor menu for ordinary practice and wallet modes. Practice needs no wallet. Connect a devnet wallet only for on-chain play. [Inspect program evidence](http://localhost:3000/proof) independently of the match.
+Open [the game](http://localhost:3000/) and choose **Set Sail** for Captain's Gambit, **Daily Storm**, **Watch a Battle** or use the harbor menu for the scripted Blackwater introduction, ordinary practice and wallet modes. Practice needs no wallet. Connect a devnet wallet only for on-chain play. [Inspect program evidence](http://localhost:3000/proof) independently of the match.
 
 **Full setup guide**: [docs/GETTING_STARTED.md](./docs/GETTING_STARTED.md)
 
