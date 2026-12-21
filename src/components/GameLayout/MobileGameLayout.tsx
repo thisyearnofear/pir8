@@ -132,6 +132,17 @@ export function MobileGameLayout({
     return !selectedShipId ? blackwaterRoutes(gameState) : [];
   }, [isVoyage, isMyTurn, isSpectator, selectedShipId, gameState]);
 
+  // Paired-order rounds emit many events at once: feed the chart the latest
+  // ship_attacked in the log, not whichever event happens to be last.
+  const chartEvent = useMemo(() => {
+    for (let i = gameState.eventLog.length - 1; i >= 0; i--) {
+      if (gameState.eventLog[i]?.type === 'ship_attacked') {
+        return gameState.eventLog[i];
+      }
+    }
+    return gameState.eventLog[gameState.eventLog.length - 1] ?? null;
+  }, [gameState.eventLog]);
+
   const allShips = gameState.players
     ? gameState.players.flatMap((p) => p.ships || []).filter((s) => s.health > 0)
     : [];
@@ -222,7 +233,7 @@ export function MobileGameLayout({
           scannedCoordinates={scannedCoordinates}
           turnNumber={gameState.turnNumber}
           weather={gameState.globalWeather}
-          lastEvent={gameState.eventLog[gameState.eventLog.length - 1]}
+          lastEvent={chartEvent}
           portRate={portGold(
             isPracticeMode || gameState.rulesVersion === 2 ? gameState.globalWeather : null,
           )}

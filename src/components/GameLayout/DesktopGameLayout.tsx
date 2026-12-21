@@ -160,6 +160,19 @@ export function DesktopGameLayout({
     return !selectedShipId ? blackwaterRoutes(gameState) : [];
   }, [isVoyage, isMyTurn, isSpectator, selectedShipId, gameState]);
 
+  // A paired-order round emits many events at once (movement, fire, claims,
+  // settlement): the chart cinematic keys on ship_attacked, so feed it the
+  // latest attack in the log rather than whichever event happens to be last.
+  // Non-attack events are ignored by the chart either way.
+  const chartEvent = useMemo(() => {
+    for (let i = gameState.eventLog.length - 1; i >= 0; i--) {
+      if (gameState.eventLog[i]?.type === "ship_attacked") {
+        return gameState.eventLog[i];
+      }
+    }
+    return gameState.eventLog[gameState.eventLog.length - 1] ?? null;
+  }, [gameState.eventLog]);
+
   const allShips = gameState.players
     ? gameState.players
         .flatMap((p) => p.ships || [])
@@ -257,7 +270,7 @@ export function DesktopGameLayout({
             scannedCoordinates={scannedCoordinates}
             turnNumber={gameState.turnNumber}
             weather={gameState.globalWeather}
-            lastEvent={gameState.eventLog[gameState.eventLog.length - 1]}
+            lastEvent={chartEvent}
             portRate={portGold(
               isPracticeMode || gameState.rulesVersion === 2 ? gameState.globalWeather : null,
             )}

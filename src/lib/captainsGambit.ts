@@ -947,7 +947,7 @@ export function resolveGambitRound(
   ) => {
     eventSequence += 1;
     events.push({
-      id: `gambit_r${round}_e${eventSequence}`,
+      id: `${state.gameId}_r${round}_e${eventSequence}`,
       type,
       playerId,
       turnNumber: round,
