@@ -753,10 +753,11 @@ function GambitOutcome({
           : 'Reef takes the day';
 
     const forecast = gameState.scenario?.id === 'gambit' ? gameState.scenario.forecast : undefined;
+    const seed = gameState.scenario?.id === 'gambit' ? gameState.scenario.seed : undefined;
     const link =
         typeof window !== 'undefined'
-            ? `${window.location.origin}${gambitLink(forecast)}`
-            : gambitLink(forecast);
+            ? `${window.location.origin}${gambitLink(forecast, seed)}`
+            : gambitLink(forecast, seed);
 
     const copyChallenge = () => {
         const text = `Captain's Gambit — Tide ${scores.tide} · Reef ${scores.reef}. Same chart, your call: ${link}`;
@@ -861,7 +862,7 @@ function GambitOutcome({
                             className="p8-text-dim"
                             style={{ fontSize: 'var(--p8-fs-sm)', fontFamily: 'var(--p8-font-ui)', marginTop: 'calc(2 * var(--p8-u))' }}
                         >
-                            Turning point — round {turningPoint.round}: {turningPoint.text}
+                            Turning point: {turningPoint.text}
                         </p>
                     )}
                     {explanation.length > 0 && (

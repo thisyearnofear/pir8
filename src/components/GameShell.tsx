@@ -323,6 +323,7 @@ export default function GameShell() {
     const url = new URL(window.location.href);
     url.searchParams.delete("voyage");
     url.searchParams.delete("forecast");
+    url.searchParams.delete("seed");
     window.history.replaceState(null, "", url.pathname + url.search + url.hash);
     // An empty or unknown `forecast=` is malformed, not canonical — refuse
     // the voyage rather than silently dealing the scripted chart.
@@ -339,7 +340,26 @@ export default function GameShell() {
     }
     // Never hijack a match already in progress.
     if (gameState) return;
-    startGambit({ forecast: forecastParam ?? undefined });
+    // A challenge link may pin the exact deal: same chart, same rival dice.
+    // A malformed seed is not canonical — refuse the voyage rather than
+    // silently dealing a different match than the challenger played.
+    const seedParam = searchParams.get("seed");
+    let seed: number | undefined;
+    if (seedParam !== null) {
+      const parsed = Number(seedParam);
+      if (!Number.isFinite(parsed)) {
+        handleGameError(
+          new Error(`Unknown voyage seed: ${seedParam}`),
+          "chart",
+        );
+        return;
+      }
+      seed = Math.floor(parsed);
+    }
+    startGambit({
+      forecast: forecastParam ?? undefined,
+      ...(seed !== undefined ? { seed } : {}),
+    });
   }, [searchParams, gameState, startGambit, handleGameError]);
 
   // Scenario endings stay inside the scenario: Play again deals the same

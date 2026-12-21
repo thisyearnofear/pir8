@@ -231,11 +231,21 @@ export function gambitWeatherForRound(
   };
 }
 
-/** Share link for the practice encounter. The canonical preset is implicit. */
-export function gambitLink(forecast: GambitForecastId = "scripted"): string {
-  return forecast === "scripted"
-    ? "/?voyage=gambit"
-    : `/?voyage=gambit&forecast=${forecast}`;
+/**
+ * Share link for the practice encounter. The canonical preset is implicit; a
+ * seed pins the exact deal — same chart, same rival dice — so a challenge is
+ * a true comparison rather than merely the same weather.
+ */
+export function gambitLink(
+  forecast: GambitForecastId = "scripted",
+  seed?: number,
+): string {
+  const params = new URLSearchParams({ voyage: "gambit" });
+  if (forecast !== "scripted") params.set("forecast", forecast);
+  if (typeof seed === "number" && Number.isFinite(seed)) {
+    params.set("seed", String(Math.floor(seed)));
+  }
+  return `/?${params.toString()}`;
 }
 
 /** Gold standings, Tide first — the Gambit match is scored on gold alone. */
