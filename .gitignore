@@ -78,3 +78,4 @@ spikes/**/player*.json
 .netlify/
 programs/pir8-match-session/keys/
 programs/pir8-match-session/target/
+scripts/match-session/.keys/
