@@ -25,7 +25,15 @@ import {
   TX_LOGS_FLAG,
 } from "@magicblock-labs/ephemeral-rollups-sdk";
 import type { Member } from "@magicblock-labs/ephemeral-rollups-sdk";
+import { Buffer as BufferImport } from "buffer";
 import idlJson from "./idl/pir8_match_session.json";
+
+// Turbopack does not polyfill node globals; anchor and the PDA derivations
+// need Buffer in the browser. Importing the package and pinning the global
+// covers both direct use and libraries that reference it free-floating.
+if (typeof globalThis !== "undefined" && !(globalThis as never as { Buffer?: unknown }).Buffer) {
+  (globalThis as never as { Buffer: unknown }).Buffer = BufferImport;
+}
 
 /**
  * Browser-side driver for ER-integrated practice matches. The lifecycle:
