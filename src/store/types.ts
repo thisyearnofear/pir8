@@ -113,6 +113,12 @@ export interface PracticeSlice {
   // staged per ship, then both captains resolve together in one
   // synchronous step inside confirmGambitOrders. Never turn-based.
   gambitStagedOrders: Record<string, GambitOrder>;
+  // ER-integrated practice: when "ready", confirming orders seals them inside
+  // the Private Ephemeral Rollup and resolution consumes the revealed
+  // transcript. "off"/"unavailable" means purely local play — always the
+  // fallback. The receipt is the committed session's explorer URL.
+  gambitErStatus: "off" | "starting" | "ready" | "sealing" | "unavailable";
+  gambitErReceipt: string | null;
   startGambit: (opts?: { forecast?: GambitForecastId; seed?: number }) => boolean;
   stageGambitOrder: (order: GambitOrder) => void;
   unstageGambitOrder: (shipId: string) => void;

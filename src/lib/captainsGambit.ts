@@ -929,13 +929,16 @@ function receiptGold(receipt: { gold: number; salvage: number } | undefined): nu
 export function resolveGambitRound(
   state: GameState,
   playerOrders: GambitOrder[],
+  reefOrdersOverride?: GambitOrder[],
 ): GameState {
   if (state.scenario?.id !== "gambit" || state.gameStatus !== "active") {
     return state;
   }
 
   const round = state.turnNumber;
-  const reefOrders = reefPlan(state);
+  // ER-integrated matches pass reef's orders exactly as sealed onchain;
+  // otherwise the deterministic policy computes them here as always.
+  const reefOrders = reefOrdersOverride ?? reefPlan(state);
   const tideValidated = validateCaptainOrders(state, GAMBIT_TIDE, playerOrders);
   const reefValidated = validateCaptainOrders(state, GAMBIT_REEF, reefOrders);
 

@@ -12,7 +12,46 @@ import {
   startGambit as dealGambit,
   resolveGambitRound,
   GAMBIT_TIDE,
+  GAMBIT_REEF,
 } from "../lib/captainsGambit";
+import { encodeOrderBlob, decodeOrderBlob } from "../lib/orderBlobCodec";
+import {
+  ErMatchSession,
+  fetchReefPublicKey,
+  getOrCreatePlayerKeypair,
+} from "../lib/erMatchSession";
+import { BN } from "@coral-xyz/anchor";
+import type { GameState } from "../types/game";
+
+// The live ER match session for the current gambit, if any. Not store
+// state — zustand must stay serializable — but keyed to it: status in the
+// store is the only thing components read.
+let erSession: ErMatchSession | null = null;
+
+function gambitShipIds(state: GameState, captain: string) {
+  const player = state.players.find((p) => p.publicKey === captain);
+  return {
+    sloop: player?.ships.find((s) => s.type === "sloop" && s.health > 0)?.id,
+    frigate: player?.ships.find((s) => s.type === "frigate" && s.health > 0)?.id,
+  };
+}
+
+async function sealReefRoundInBackground(session: ErMatchSession, state: GameState, round: number) {
+  try {
+    await fetch("/api/gambit-er/reef-seal", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        sessionId: session.sessionId.toString(),
+        playerPubkey: session.player.publicKey.toBase58(),
+        round,
+        stateSnapshot: state,
+      }),
+    });
+  } catch {
+    // The confirm path re-posts; a missed background seal only costs latency.
+  }
+}
 
 const PRACTICE_GAME_STORAGE_KEY = "pir8_practice_game_v2";
 // v2 invalidates every pre-hackathon save: old shapes could resume mid-AI-turn
@@ -197,6 +236,8 @@ export const createPracticeSlice: StateCreator<
   aiDecisionCallback: null,
   aiReasoningHistory: [],
   gambitStagedOrders: {},
+  gambitErStatus: "off",
+  gambitErReceipt: null,
 
   startPracticeGame: (humanPlayer, difficulty = "pirate") => {
     bumpAiTickToken();
@@ -513,6 +554,42 @@ export const createPracticeSlice: StateCreator<
       // No startTurn, no AI tick: the gambit is not turn-based. Both
       // captains resolve together inside confirmGambitOrders, so there is
       // no decision clock and nothing ever schedules processAITurn here.
+
+      // ER integration — fire-and-forget. While the player plans round one,
+      // the browser funds its devnet key, creates + delegates the match
+      // session on the Private ER and initializes the permission accounts.
+      // Any failure leaves status "off" and the gambit plays exactly as it
+      // always has — the chain is an upgrade, never a dependency.
+      erSession = null;
+      set({ gambitErStatus: "starting", gambitErReceipt: null });
+      void (async () => {
+        try {
+          const reef = await fetchReefPublicKey();
+          if (!reef) {
+            set({ gambitErStatus: "unavailable" });
+            return;
+          }
+          const player = getOrCreatePlayerKeypair();
+          const sessionId = new BN(Date.now());
+          const session = new ErMatchSession(player, reef, sessionId);
+          const ok = await session.begin();
+          if (!ok) {
+            set({ gambitErStatus: "unavailable" });
+            return;
+          }
+          // Guard: a newer gambit may have started while this one set up.
+          const current = get().gameState;
+          if (!current || current.scenario?.id !== "gambit" || get().gambitErStatus !== "starting") {
+            return;
+          }
+          erSession = session;
+          set({ gambitErStatus: "ready" });
+          void sealReefRoundInBackground(session, current, current.turnNumber);
+        } catch (error) {
+          console.warn("[er-session] setup failed — playing locally:", error);
+          set({ gambitErStatus: "unavailable" });
+        }
+      })();
       return true;
     } catch (error) {
       console.error("Failed to start Captain's Gambit:", error);
@@ -522,12 +599,15 @@ export const createPracticeSlice: StateCreator<
   },
 
   stageGambitOrder: (order) => {
-    const { gameState, gameMode } = get();
+    const { gameState, gameMode, gambitErStatus } = get();
     if (
       !gameState ||
       gameMode !== "practice" ||
       gameState.scenario?.id !== "gambit" ||
-      gameState.gameStatus !== "active"
+      gameState.gameStatus !== "active" ||
+      // While a round seals/reveals onchain the chart is mid-resolution —
+      // staging now would mix rounds. The window is a couple of seconds.
+      gambitErStatus === "sealing"
     )
       return;
     // One staged order per ship — a new choice replaces the old seal.
@@ -571,13 +651,11 @@ export const createPracticeSlice: StateCreator<
     if (!living.every((s) => gambitStagedOrders[s.id])) return false;
 
     const orders = living.map((s) => gambitStagedOrders[s.id]!);
-    try {
-      // Synchronous and pure: both captains' plans, settlement, weather
-      // advance and completion resolve in this one step. No turn timer,
-      // no scheduling — processAITurn never runs for a gambit.
+
+    // Local resolution — the always-available path, and the fallback when
+    // the chain is unavailable or fails mid-round.
+    const resolveLocally = () => {
       const resolved = resolveGambitRound(gameState, orders);
-      // Keep the console open at a living ship for the next round — the
-      // player should never face an empty prompt between resolutions.
       const nextTide = resolved.players.find((p) => p.publicKey === GAMBIT_TIDE);
       const nextShip = nextTide?.ships.find((sh) => sh.health > 0);
       set({
@@ -585,12 +663,113 @@ export const createPracticeSlice: StateCreator<
         gambitStagedOrders: {},
         selectedShipId: nextShip?.id ?? null,
       });
-      return true;
-    } catch (error) {
-      console.error("Failed to resolve the gambit round:", error);
-      noticeFailure(set, get, "The orders could not be resolved — seal them again.");
-      return false;
+      return resolved;
+    };
+
+    const session = erSession;
+    const erReady = session && get().gambitErStatus === "ready" && session.ready === true;
+
+    if (!erReady) {
+      try {
+        // Synchronous and pure: both captains' plans, settlement, weather
+        // advance and completion resolve in this one step. No turn timer,
+        // no scheduling — processAITurn never runs for a gambit.
+        resolveLocally();
+        return true;
+      } catch (error) {
+        console.error("Failed to resolve the gambit round:", error);
+        noticeFailure(set, get, "The orders could not be resolved — seal them again.");
+        return false;
+      }
     }
+
+    // ER path: seal the player's orders inside the Private ER, wait for
+    // reef's independent seal, reveal atomically, then resolve from the
+    // chain transcript — not from what either side claims it sealed.
+    // Resolution applies asynchronously a couple of seconds after confirm;
+    // staging is blocked for the window. Any failure falls back to local
+    // resolution and retires the session for this match.
+    set({ gambitErStatus: "sealing" });
+    const round = gameState.turnNumber;
+    const tideShips = gambitShipIds(gameState, GAMBIT_TIDE);
+    const reefShips = gambitShipIds(gameState, GAMBIT_REEF);
+
+    const timeout = <T,>(promise: Promise<T>, ms: number): Promise<T> =>
+      Promise.race([
+        promise,
+        new Promise<T>((_resolve, reject) => setTimeout(() => reject(new Error("er timeout")), ms)),
+      ]);
+
+    void (async () => {
+      try {
+        const blob = encodeOrderBlob(round, orders, tideShips, reefShips);
+        await timeout(session.sealPlayerOrders(blob), 8000);
+        // Reef seals independently via the service — usually already done in
+        // the background during the player's deliberation. Idempotent re-post.
+        await timeout(
+          fetch("/api/gambit-er/reef-seal", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              sessionId: session.sessionId.toString(),
+              playerPubkey: session.player.publicKey.toBase58(),
+              round,
+              stateSnapshot: gameState,
+            }),
+          }).then(async (r) => {
+            const body = await r.json();
+            if (!body?.sealed) throw new Error(body?.error || "reef seal failed");
+          }),
+          8000,
+        );
+        await timeout(session.reveal(), 8000);
+
+        const sessionState = await timeout(session.readSession(), 6000);
+        const entry = sessionState?.transcript?.[round - 1];
+        if (!entry) throw new Error("transcript missing round");
+
+        const tideFromChain = decodeOrderBlob(entry.player, tideShips, reefShips).orders;
+        const reefFromChain = decodeOrderBlob(entry.reef, reefShips, tideShips).orders;
+
+        // Resolution consumes the revealed transcript: tide plays what the
+        // chain says tide sealed, reef plays what the chain says reef sealed.
+        const resolved = resolveGambitRound(gameState, tideFromChain, reefFromChain);
+        const nextTide = resolved.players.find((p) => p.publicKey === GAMBIT_TIDE);
+        const nextShip = nextTide?.ships.find((sh) => sh.health > 0);
+        set({
+          gameState: resolved,
+          gambitStagedOrders: {},
+          selectedShipId: nextShip?.id ?? null,
+          gambitErStatus: "ready",
+        });
+
+        // Chain continuation — never blocks the player.
+        void (async () => {
+          try {
+            await session.nextRound();
+            if (resolved.gameStatus === "completed") {
+              await session.finalize();
+              set({ gambitErReceipt: session.explorerUrl() });
+            } else {
+              void sealReefRoundInBackground(session, resolved, resolved.turnNumber);
+            }
+          } catch (error) {
+            console.warn("[er-session] chain continuation failed:", error);
+          }
+        })();
+      } catch (error) {
+        console.warn("[er-session] round failed onchain — resolving locally:", error);
+        try {
+          resolveLocally();
+        } catch (inner) {
+          console.error("Failed to resolve the gambit round:", inner);
+          noticeFailure(set, get, "The orders could not be resolved — seal them again.");
+        }
+        erSession = null;
+        set({ gambitErStatus: "off" });
+      }
+    })();
+    return true;
   },
 
   makePracticeIntercept: (shipId, coordinate) => {

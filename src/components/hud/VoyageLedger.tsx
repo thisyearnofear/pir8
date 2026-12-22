@@ -146,6 +146,7 @@ export default function VoyageLedger({
   const stageGambitOrder = usePirateGameStore((s) => s.stageGambitOrder);
   const unstageGambitOrder = usePirateGameStore((s) => s.unstageGambitOrder);
   const confirmGambitOrders = usePirateGameStore((s) => s.confirmGambitOrders);
+  const gambitErStatus = usePirateGameStore((s) => s.gambitErStatus);
   const wallet = useSafeWallet();
   const { muted } = useSoundSettings();
   const [interceptError, setInterceptError] = useState<string | null>(null);
@@ -555,10 +556,12 @@ export default function VoyageLedger({
           <p className="gambit-hint">
             Seal both orders — tap a marked destination on the chart, or pick
             below. Reef seals theirs first.{" "}
-            {gambitForecast === "scripted"
-              ? "Scripted practice"
-              : "A what-if on a recorded devnet forecast"}{" "}
-            — nothing is written on-chain.
+            {gambitErStatus === "ready" || gambitErStatus === "sealing"
+              ? "Every order is sealed inside MagicBlock's Private Ephemeral Rollup on devnet — hidden until the atomic reveal, then committed as the match receipt."
+              : gambitForecast === "scripted"
+                ? "Scripted practice"
+                : "A what-if on a recorded devnet forecast"}
+            {gambitErStatus === "ready" || gambitErStatus === "sealing" ? "" : " — nothing is written on-chain."}
           </p>
         )}
 
@@ -572,15 +575,17 @@ export default function VoyageLedger({
               <button
                 type="button"
                 className="voyage-order voyage-order-strong"
-                disabled={!gambit.allStaged}
+                disabled={!gambit.allStaged || gambitErStatus === "sealing"}
                 title={
-                  gambit.allStaged
-                    ? "Reveal both captains' plans"
-                    : "Seal an order for every living ship first"
+                  gambitErStatus === "sealing"
+                    ? "Orders sealing inside the Private Ephemeral Rollup"
+                    : gambit.allStaged
+                      ? "Reveal both captains' plans"
+                      : "Seal an order for every living ship first"
                 }
                 onClick={() => confirmGambitOrders()}
               >
-                Confirm orders
+                {gambitErStatus === "sealing" ? "Sealing onchain…" : "Confirm orders"}
               </button>
             </div>
           </div>

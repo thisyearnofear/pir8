@@ -44,6 +44,8 @@ declare module '@coral-xyz/anchor' {
 
   export interface MethodBuilder {
     accounts: (accounts: Record<string, PublicKey | any>) => MethodBuilder;
+    accountsPartial: (accounts: Record<string, PublicKey | any>) => MethodBuilder;
+    instruction: () => Promise<TransactionInstruction>;
     rpc: (options?: any) => Promise<string>;
     simulate: (options?: any) => Promise<any>;
     view: () => Promise<any>;
@@ -54,11 +56,19 @@ declare module '@coral-xyz/anchor' {
   }
 
   export class Program<T = Idl> {
+    constructor(idl: T, provider: AnchorProvider);
     constructor(idl: T, programId: PublicKey, provider: AnchorProvider);
     readonly programId: PublicKey;
     readonly idl: T;
     readonly provider: AnchorProvider;
     methods: MethodsNamespace;
+    coder: { accounts: { decode: (name: string, data: Buffer) => any } };
+  }
+
+  export interface Wallet {
+    publicKey: PublicKey;
+    signTransaction(tx: Transaction): Promise<Transaction>;
+    signAllTransactions(txs: Transaction[]): Promise<Transaction[]>;
   }
 
   export class AnchorProvider {
@@ -103,7 +113,7 @@ declare module '@solana/web3.js' {
   export type Commitment = 'processed' | 'confirmed' | 'finalized' | 'recent' | 'single' | 'singleGossip' | 'root' | 'max';
 
   export class Connection {
-    constructor(endpoint: string, commitment?: Commitment);
+    constructor(endpoint: string, commitmentOrConfig?: Commitment | { commitment?: Commitment; wsEndpoint?: string });
     getBalance(publicKey: PublicKey, commitment?: Commitment): Promise<number>;
     getAccountInfo(publicKey: PublicKey, commitment?: Commitment): Promise<any>;
     getLatestBlockhash(commitment?: Commitment): Promise<{ blockhash: string; lastValidBlockHeight: number }>;
@@ -116,15 +126,19 @@ declare module '@solana/web3.js' {
     static findProgramAddressSync(seeds: (Buffer | Uint8Array)[], programId: PublicKey): [PublicKey, number];
     toBase58(): string;
     toBytes(): Uint8Array;
+    toBuffer(): Buffer;
     equals(other: PublicKey): boolean;
   }
 
   export class SystemProgram {
     static programId: PublicKey;
+    static transfer(params: { fromPubkey: PublicKey; toPubkey: PublicKey; lamports: number }): TransactionInstruction;
   }
 
   export class Transaction {
     constructor(options?: { feePayer?: PublicKey; recentBlockhash?: string });
+    feePayer: PublicKey | undefined;
+    recentBlockhash: string | undefined;
     add(...instructions: TransactionInstruction[]): Transaction;
     sign(...signers: any[]): void;
     serialize(options?: {
@@ -145,6 +159,13 @@ declare module '@solana/web3.js' {
   }
 
   export function clusterApiUrl(cluster: 'devnet' | 'testnet' | 'mainnet-beta'): string;
+
+  export function sendAndConfirmTransaction(
+    connection: Connection,
+    transaction: Transaction,
+    signers: any[],
+    options?: { skipPreflight?: boolean; commitment?: Commitment },
+  ): Promise<string>;
 }
 
 declare module '@solana/wallet-adapter-react' {

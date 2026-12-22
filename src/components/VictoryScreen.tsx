@@ -14,6 +14,7 @@
 
 import { useEffect, useState } from 'react';
 import { GameState } from '../types/game';
+import { usePirateGameStore } from '../store/gameStore';
 import { ConfettiCelebration } from './effects/ConfettiCelebration';
 import { useAccessibility } from '../hooks/useAccessibility';
 import { useReplayPersistence } from '@/hooks/useReplayPersistence';
@@ -897,6 +898,7 @@ function GambitOutcome({
                             </a>
                         </p>
                     )}
+                    <GambitErReceiptLink />
                 </div>
 
                 {/* The five-round ledger expands on demand. */}
@@ -972,5 +974,26 @@ function GambitOutcome({
                 )}
             </div>
         </div>
+    );
+}
+
+/** When the match ran through the Private Ephemeral Rollup, the committed
+ * session account is the inspectable receipt: every sealed order and reveal,
+ * round by round, on devnet. */
+function GambitErReceiptLink() {
+    const receipt = usePirateGameStore((s) => s.gambitErReceipt);
+    if (!receipt) return null;
+    return (
+        <p style={{ fontSize: 'var(--p8-fs-sm)', fontFamily: 'var(--p8-font-ui)', marginTop: 'calc(2 * var(--p8-u))' }}>
+            <a
+                href={receipt}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="p8-text-signal"
+                style={{ textDecoration: 'underline' }}
+            >
+                Match receipt — sealed orders onchain
+            </a>
+        </p>
     );
 }
