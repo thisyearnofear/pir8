@@ -381,11 +381,17 @@ export default async function ProofPage({
             </li>
           </ul>
           <p style={{ margin: 0, fontSize: 13, color: "#8a7d5e", lineHeight: 1.6 }}>
-            Honest boundary, in the same tradition as the rest of this page: game resolution currently
-            executes client-side — what the rollup protocol guarantees is that orders are binding once
-            sealed, hidden until both sides commit, revealed simultaneously, and immutable once committed.
-            Reproduce with <code>pnpm tsx scripts/match-session/prove.ts</code>; the run writes{" "}
-            <code>evidence.json</code> and exits non-zero if any privacy or transcript check fails.
+            This is live in the practice client: when the reef-signer service is reachable, confirming
+            orders in a Captain&apos;s Gambit seals them inside the Private ER, reef seals independently
+            server-side, the reveal is atomic, and resolution consumes the chain transcript — the victory
+            screen links the committed match receipt. If the chain is unreachable the game falls back to
+            local resolution and says so honestly. Honest boundary, in the same tradition as the rest of
+            this page: resolution still executes client-side — what the rollup protocol guarantees is that
+            orders are binding once sealed, hidden until both sides commit, revealed simultaneously, and
+            immutable once committed. Reproduce the protocol proof with{" "}
+            <code>pnpm tsx scripts/match-session/prove.ts</code> and the live-client path with{" "}
+            <code>pnpm tsx scripts/test-live-integration.ts</code>; both exit non-zero if any privacy or
+            transcript check fails.
           </p>
         </section>
 
