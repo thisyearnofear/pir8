@@ -76,3 +76,5 @@ spikes/**/player*.json
 .screens/
 # Netlify CLI local state
 .netlify/
+programs/pir8-match-session/keys/
+programs/pir8-match-session/target/
