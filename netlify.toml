@@ -1,6 +1,16 @@
 # Production site: https://pir8app.netlify.app (manual CLI deploys;
 # the site is not connected to the GitHub repo, so pushes do not auto-deploy).
-# Deploy after a production build with: netlify deploy --prod --no-build --site <site-id>
+#
+# CORRECT DEPLOY PROCEDURE (verified 2026-12-22; skipping steps 2-3 produces
+# a deploy whose pages 404 or whose app never boots):
+#   1. netlify build --filter pir8-monorepo   (NOT plain pnpm build: the
+#      plugin's function packaging only runs through netlify build)
+#   2. cp -R public/idl public/assets .next/ && cp public/pir8-action.svg public/sw.js .next/
+#      (the runtime does not copy public/ into the publish output)
+#   3. mkdir -p .next/_next && cp -R .next/static .next/_next/static
+#      (without this, /_next/static/chunks/* 404 and the app never boots)
+#   4. netlify deploy --prod --no-build --filter pir8-monorepo
+# Verify afterwards: curl /, /proof, /idl/pir8_game.json, one /_next/static chunk.
 # Remote builds require connecting the Netlify site to the Git repository; until then,
 # keep heavyweight builds in the approved remote environment and deploy only artifacts.
 # The Essential Next.js plugin is auto-installed and serves all routes
