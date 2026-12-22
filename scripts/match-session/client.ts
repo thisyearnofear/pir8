@@ -4,6 +4,7 @@ import {
   Connection,
   Keypair,
   PublicKey,
+  SystemProgram,
   Transaction,
   TransactionInstruction,
   sendAndConfirmTransaction,
@@ -11,8 +12,12 @@ import {
 import * as nacl from "tweetnacl";
 import {
   permissionPdaFromAccount,
+  delegateBufferPdaFromDelegatedAccountAndOwnerProgram,
+  delegationRecordPdaFromDelegatedAccount,
+  delegationMetadataPdaFromDelegatedAccount,
+  DELEGATION_PROGRAM_ID,
+  MAGIC_CONTEXT_ID,
   getAuthToken,
-  waitUntilPermissionActive,
   AUTHORITY_FLAG,
   TX_LOGS_FLAG,
   PERMISSION_PROGRAM_ID,
@@ -162,6 +167,7 @@ export class SessionClient {
         playerOrders: playerOrdersPda,
         reefOrders: reefOrdersPda,
         player: this.publicKey,
+        systemProgram: SystemProgram.programId,
       })
       .instruction();
 
@@ -175,9 +181,18 @@ export class SessionClient {
         await this.program.methods
           .delegatePda(accountType as never)
           .accountsPartial({
+            bufferPda: delegateBufferPdaFromDelegatedAccountAndOwnerProgram(
+              pda,
+              this.program.programId,
+            ),
+            delegationRecordPda: delegationRecordPdaFromDelegatedAccount(pda),
+            delegationMetadataPda: delegationMetadataPdaFromDelegatedAccount(pda),
             payer: this.publicKey,
             validator: ER_VALIDATOR,
             pda,
+            ownerProgram: this.program.programId,
+            delegationProgram: DELEGATION_PROGRAM_ID,
+            systemProgram: SystemProgram.programId,
           })
           .instruction(),
       );
@@ -235,9 +250,7 @@ export class SessionClient {
         [member(reef)],
       ),
     ];
-    const sig = await this.sendEr(ixs);
-    await waitUntilPermissionActive(TEE_ENDPOINT, playerOrdersPda);
-    return sig;
+    return this.sendEr(ixs);
   }
 
   /** ER: seal this round's orders — hidden inside the TEE. */
@@ -311,6 +324,8 @@ export class SessionClient {
         session: this.sessionPda(sessionId, player),
         playerOrders: this.ordersPda(sessionId, player),
         reefOrders: this.ordersPda(sessionId, reef),
+        magicProgram: MAGIC_PROGRAM_ID,
+        magicContext: MAGIC_CONTEXT_ID,
       } as never)
       .instruction();
     return this.sendEr([ix]);

@@ -1,0 +1,736 @@
+{
+  "address": "DWF1KGBoW2ZzuZiKFu9oT9H3KMMygowRp3FkXym5mEwU",
+  "metadata": {
+    "name": "pir8_match_session",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "PIR8 sealed-order match sessions on MagicBlock Private Ephemeral Rollups"
+  },
+  "instructions": [
+    {
+      "name": "create_session",
+      "docs": [
+        "1\ufe0f\u20e3 Create a practice match session: the human player versus a rival",
+        "signer (the deterministic \"Reef\" policy key). Creates the session PDA",
+        "plus one `SealedOrders` PDA per side, and pre-funds each PDA with rent",
+        "for its ephemeral permission (session: 2 members, orders: 1 member) so",
+        "that after delegation each PDA pays its own permission rent on the ER",
+        "and PDA-signs its CreateEphemeralPermission CPI. No value is escrowed:",
+        "practice sessions carry no stake."
+      ],
+      "discriminator": [
+        242,
+        193,
+        143,
+        179,
+        150,
+        25,
+        122,
+        227
+      ],
+      "accounts": [
+        {
+          "name": "session",
+          "writable": true
+        },
+        {
+          "name": "player_orders",
+          "writable": true
+        },
+        {
+          "name": "reef_orders",
+          "writable": true
+        },
+        {
+          "name": "player",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "session_id",
+          "type": "u64"
+        },
+        {
+          "name": "reef",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "seal_orders",
+      "docs": [
+        "2\ufe0f\u20e3 Seal this round's orders. Runs on the ER; the permission account on",
+        "the writer's `SealedOrders` PDA keeps the blob unreadable to everyone",
+        "else. `blob` is a client-encoded 32-byte payload: for PIR8 practice it",
+        "packs the round number plus both ships' orders (action, target island,",
+        "target ship). The program treats it as opaque \u2014 the protocol guarantees",
+        "secrecy and simultaneity, not interpretation."
+      ],
+      "discriminator": [
+        82,
+        17,
+        225,
+        84,
+        219,
+        57,
+        94,
+        234
+      ],
+      "accounts": [
+        {
+          "name": "session"
+        },
+        {
+          "name": "orders",
+          "writable": true
+        },
+        {
+          "name": "owner",
+          "writable": true,
+          "signer": true
+        }
+      ],
+      "args": [
+        {
+          "name": "_session_id",
+          "type": "u64"
+        },
+        {
+          "name": "blob",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "reveal_round",
+      "docs": [
+        "3\ufe0f\u20e3 Reveal the round. Permissionless once BOTH sides have sealed the",
+        "current round: copies both order blobs into the session transcript and",
+        "flips the session + both order permissions public in one instruction,",
+        "so the reveal is atomic and neither side can backrun the other."
+      ],
+      "discriminator": [
+        146,
+        249,
+        2,
+        210,
+        169,
+        145,
+        120,
+        6
+      ],
+      "accounts": [
+        {
+          "name": "session",
+          "writable": true
+        },
+        {
+          "name": "player_orders",
+          "writable": true
+        },
+        {
+          "name": "reef_orders",
+          "writable": true
+        },
+        {
+          "name": "permission_session",
+          "writable": true
+        },
+        {
+          "name": "permission_player_orders",
+          "writable": true
+        },
+        {
+          "name": "permission_reef_orders",
+          "writable": true
+        },
+        {
+          "name": "payer",
+          "docs": [
+            "Anyone can trigger the reveal once both sides sealed"
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "permission_program"
+        },
+        {
+          "name": "ephemeral_vault",
+          "writable": true
+        },
+        {
+          "name": "magic_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "next_round",
+      "docs": [
+        "4\ufe0f\u20e3 Advance after a reveal: either side clears both order PDAs and flips",
+        "permissions back to private for the next round. After the final round's",
+        "reveal the session moves to `Complete` instead, ready to finalize."
+      ],
+      "discriminator": [
+        71,
+        165,
+        58,
+        85,
+        228,
+        54,
+        16,
+        73
+      ],
+      "accounts": [
+        {
+          "name": "session",
+          "writable": true
+        },
+        {
+          "name": "player_orders",
+          "writable": true
+        },
+        {
+          "name": "reef_orders",
+          "writable": true
+        },
+        {
+          "name": "permission_session",
+          "writable": true
+        },
+        {
+          "name": "permission_player_orders",
+          "writable": true
+        },
+        {
+          "name": "permission_reef_orders",
+          "writable": true
+        },
+        {
+          "name": "payer",
+          "docs": [
+            "Must be one of the two participants (checked in the handler)"
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "permission_program"
+        },
+        {
+          "name": "ephemeral_vault",
+          "writable": true
+        },
+        {
+          "name": "magic_program"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "finalize_match",
+      "docs": [
+        "5\ufe0f\u20e3 Commit + undelegate the session and both order PDAs back to Solana",
+        "base layer in a single magic-intent bundle. Only once complete: the",
+        "committed session account is the match receipt \u2014 the full transcript of",
+        "both sides' sealed orders across all five rounds."
+      ],
+      "discriminator": [
+        6,
+        103,
+        47,
+        7,
+        66,
+        1,
+        85,
+        207
+      ],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "session",
+          "writable": true
+        },
+        {
+          "name": "player_orders",
+          "writable": true
+        },
+        {
+          "name": "reef_orders",
+          "writable": true
+        },
+        {
+          "name": "magic_program"
+        },
+        {
+          "name": "magic_context",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "delegate_pda",
+      "docs": [
+        "Delegate a session account to the delegation program. The target",
+        "validator is passed as an optional account so devnet TEE, mainnet TEE",
+        "or a public ER are runtime-configurable."
+      ],
+      "discriminator": [
+        248,
+        217,
+        193,
+        46,
+        124,
+        191,
+        64,
+        135
+      ],
+      "accounts": [
+        {
+          "name": "buffer_pda",
+          "writable": true
+        },
+        {
+          "name": "delegation_record_pda",
+          "writable": true
+        },
+        {
+          "name": "delegation_metadata_pda",
+          "writable": true
+        },
+        {
+          "name": "pda",
+          "writable": true
+        },
+        {
+          "name": "payer",
+          "signer": true
+        },
+        {
+          "name": "validator",
+          "optional": true
+        },
+        {
+          "name": "owner_program"
+        },
+        {
+          "name": "delegation_program"
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "account_type",
+          "type": {
+            "defined": {
+              "name": "AccountType"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "init_permission",
+      "docs": [
+        "Create an ephemeral permission for a delegated account directly on the",
+        "ER. The `permissioned_account` PDA is both payer and permissioned",
+        "account \u2014 it covers its own rent from the lamports pre-funded at",
+        "`create_session` time, and signs the CPI via its seeds derived from",
+        "`account_type`. Idempotent. `members = Some(vec)` \u2192 private with that",
+        "member list; `members = None` \u2192 public."
+      ],
+      "discriminator": [
+        66,
+        14,
+        153,
+        250,
+        187,
+        36,
+        179,
+        236
+      ],
+      "accounts": [
+        {
+          "name": "permissioned_account",
+          "docs": [
+            "permission rent and signs the CPI via seeds derived from `account_type`."
+          ],
+          "writable": true
+        },
+        {
+          "name": "permission",
+          "writable": true
+        },
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "permission_program"
+        },
+        {
+          "name": "ephemeral_vault",
+          "writable": true
+        },
+        {
+          "name": "magic_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "account_type",
+          "type": {
+            "defined": {
+              "name": "AccountType"
+            }
+          }
+        },
+        {
+          "name": "members",
+          "type": {
+            "option": {
+              "vec": {
+                "defined": {
+                  "name": "Member"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "process_undelegation",
+      "discriminator": [
+        196,
+        28,
+        41,
+        206,
+        48,
+        37,
+        51,
+        167
+      ],
+      "accounts": [
+        {
+          "name": "base_account",
+          "writable": true
+        },
+        {
+          "name": "buffer"
+        },
+        {
+          "name": "payer",
+          "writable": true
+        },
+        {
+          "name": "system_program"
+        }
+      ],
+      "args": [
+        {
+          "name": "account_seeds",
+          "type": {
+            "vec": "bytes"
+          }
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "MatchSession",
+      "discriminator": [
+        104,
+        107,
+        14,
+        182,
+        119,
+        114,
+        111,
+        178
+      ]
+    },
+    {
+      "name": "SealedOrders",
+      "discriminator": [
+        86,
+        71,
+        77,
+        99,
+        205,
+        254,
+        133,
+        230
+      ]
+    }
+  ],
+  "types": [
+    {
+      "name": "Member",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "flags",
+            "type": "u8"
+          },
+          {
+            "name": "pubkey",
+            "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "AccountType",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Session",
+            "fields": [
+              {
+                "name": "session_id",
+                "type": "u64"
+              },
+              {
+                "name": "player",
+                "type": "pubkey"
+              }
+            ]
+          },
+          {
+            "name": "Orders",
+            "fields": [
+              {
+                "name": "session_id",
+                "type": "u64"
+              },
+              {
+                "name": "owner",
+                "type": "pubkey"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "MatchSession",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "session_id",
+            "type": "u64"
+          },
+          {
+            "name": "player",
+            "type": "pubkey"
+          },
+          {
+            "name": "reef",
+            "type": "pubkey"
+          },
+          {
+            "name": "round",
+            "type": "u8"
+          },
+          {
+            "name": "phase",
+            "type": {
+              "defined": {
+                "name": "SessionPhase"
+              }
+            }
+          },
+          {
+            "name": "player_orders",
+            "docs": [
+              "The current round's revealed orders, mirrored for convenience."
+            ],
+            "type": {
+              "option": {
+                "array": [
+                  "u8",
+                  32
+                ]
+              }
+            }
+          },
+          {
+            "name": "reef_orders",
+            "type": {
+              "option": {
+                "array": [
+                  "u8",
+                  32
+                ]
+              }
+            }
+          },
+          {
+            "name": "transcript",
+            "docs": [
+              "Immutable transcript: both sides' sealed orders per round, written at",
+              "reveal time. This is the match receipt committed back to base layer."
+            ],
+            "type": {
+              "array": [
+                {
+                  "defined": {
+                    "name": "RoundRecord"
+                  }
+                },
+                5
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "RoundRecord",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "player",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "reef",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "SealedOrders",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "session_id",
+            "type": "u64"
+          },
+          {
+            "name": "owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "round",
+            "docs": [
+              "The round this blob was sealed for. Orders for a round can only be",
+              "sealed once \u2014 sealing is binding."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "blob",
+            "type": {
+              "option": {
+                "array": [
+                  "u8",
+                  32
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "SessionPhase",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Sealing"
+          },
+          {
+            "name": "Revealed"
+          },
+          {
+            "name": "Complete"
+          }
+        ]
+      }
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "AlreadySealed",
+      "msg": "Orders for this round are already sealed."
+    },
+    {
+      "code": 6001,
+      "name": "MissingOrders",
+      "msg": "Both sides must seal orders first."
+    },
+    {
+      "code": 6002,
+      "name": "NotSealingPhase",
+      "msg": "The session is not accepting seals right now."
+    },
+    {
+      "code": 6003,
+      "name": "NotRevealed",
+      "msg": "The round has not been revealed yet."
+    },
+    {
+      "code": 6004,
+      "name": "NotAParticipant",
+      "msg": "Only a participant of this session can do this."
+    },
+    {
+      "code": 6005,
+      "name": "NotOwner",
+      "msg": "Only the owner of these orders can seal them."
+    },
+    {
+      "code": 6006,
+      "name": "MatchNotComplete",
+      "msg": "The match is not complete yet."
+    },
+    {
+      "code": 6007,
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow."
+    }
+  ]
+}
