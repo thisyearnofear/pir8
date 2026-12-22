@@ -318,6 +318,77 @@ export default async function ProofPage({
           </p>
         </section>
 
+
+        <section style={{ border: "1px solid #2a4a44", borderRadius: 10, padding: 18, marginBottom: 18 }}>
+          <h2 style={{ fontSize: 18, margin: "0 0 8px" }}>Sealed orders inside a Private Ephemeral Rollup</h2>
+          <p style={{ margin: "0 0 10px", fontSize: 14, color: "#b8ab8a", lineHeight: 1.7 }}>
+            Captain&apos;s Gambit orders are simultaneous and hidden — the exact problem MagicBlock&apos;s
+            Private Ephemeral Rollups exist for. The <code>pir8-match-session</code> program (
+            <a
+              href="https://explorer.solana.com/address/DWF1KGBoW2ZzuZiKFu9oT9H3KMMygowRp3FkXym5mEwU?cluster=devnet"
+              style={{ color: "#4fb8a8" }}
+              rel="noreferrer noopener"
+              target="_blank"
+            >
+              deployed on devnet
+            </a>
+            ) runs the protocol end-to-end: each side&apos;s round orders are written into a per-owner PDA
+            delegated to the devnet TEE validator, where an ephemeral permission makes it unreadable to
+            anyone but the owner — including the opponent and any observer. Once both sides seal, the
+            reveal flips permissions public in one atomic instruction, and after five rounds the full
+            transcript commits back to base layer as an inspectable receipt.
+          </p>
+          <ul style={{ margin: "0 0 10px", paddingLeft: 20, fontSize: 14, lineHeight: 1.8, color: "#b8ab8a" }}>
+            <li>
+              <strong style={{ color: "#e8dfc8" }}>Verified hidden:</strong> across five rounds, an observer
+              keypair&apos;s authenticated TEE reads of both sealed order PDAs returned nothing while the
+              owner&apos;s reads succeeded — privacy enforced inside the TEE, not by client convention.
+            </li>
+            <li>
+              <strong style={{ color: "#e8dfc8" }}>Atomic simultaneous reveal:</strong> the round transcript
+              each round exactly matched what both sides had sealed, and became readable to anyone only
+              after both commitments were in.
+            </li>
+            <li>
+              <strong style={{ color: "#e8dfc8" }}>Base-layer receipt:</strong>{" "}
+              <a
+                href="https://explorer.solana.com/tx/f99u6efAHFjjE7TKxJDRGFQJk5hvMe9LqecfDi6vBkLuAQxtuyWeKXtPbRgn3nAujPQwMfSxJ9PwSy7e4f11kJa?cluster=devnet"
+                style={{ color: "#4fb8a8" }}
+                rel="noreferrer noopener"
+                target="_blank"
+              >
+                the finalize transaction
+              </a>{" "}
+              committed the five-round transcript; the{" "}
+              <a
+                href="https://explorer.solana.com/address/ZHNLKFJ37PvhkX2K1jMLSpJut3ATkBoYSYaAnXYAHE2?cluster=devnet"
+                style={{ color: "#4fb8a8" }}
+                rel="noreferrer noopener"
+                target="_blank"
+              >
+                session account
+              </a>{" "}
+              is the match receipt. The{" "}
+              <a
+                href="https://explorer.solana.com/tx/3r4Kczu89JrZe1ETmKKGsy7FJ5wFzGPKao5iHY9Z9JKf6BbaMbGBDoB8cknGax15bXA2jemXEwfeu8a9gPdZSnBB?cluster=devnet"
+                style={{ color: "#4fb8a8" }}
+                rel="noreferrer noopener"
+                target="_blank"
+              >
+                create+delegate transaction
+              </a>{" "}
+              shows all three PDAs delegated in one atomic step.
+            </li>
+          </ul>
+          <p style={{ margin: 0, fontSize: 13, color: "#8a7d5e", lineHeight: 1.6 }}>
+            Honest boundary, in the same tradition as the rest of this page: game resolution currently
+            executes client-side — what the rollup protocol guarantees is that orders are binding once
+            sealed, hidden until both sides commit, revealed simultaneously, and immutable once committed.
+            Reproduce with <code>pnpm tsx scripts/match-session/prove.ts</code>; the run writes{" "}
+            <code>evidence.json</code> and exits non-zero if any privacy or transcript check fails.
+          </p>
+        </section>
+
         <section style={{ border: "1px solid #2a4a44", borderRadius: 10, padding: 18, marginBottom: 18 }}>
           <h2 style={{ fontSize: 18, margin: "0 0 8px" }}>What is on-chain vs practice</h2>
           <ul style={{ margin: 0, paddingLeft: 20, fontSize: 14, lineHeight: 1.8, color: "#b8ab8a" }}>

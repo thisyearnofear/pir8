@@ -1,8 +1,8 @@
 # MagicBlock Integration Plan
 
-**Status:** the upgraded Voyage weather path is **live on Solana devnet**. MagicBlock first delivered **Calm for 4 turns** to a waiting Casual game; after the canonical program upgrade, active Voyage game `808343884` received an authenticated callback that queued **Calm for 5 rounds**, saw that forecast activate at the next round boundary, and logged automatic settlement at the oracle-priced **6 gold/port** rate. This proves the deployed callback, queueing and round-rate path. It does **not** yet prove a positive claimed-route payout, private execution, or the source of the scripted Blackwater storm.
+**Status:** the upgraded Voyage weather path is **live on Solana devnet**. MagicBlock first delivered **Calm for 4 turns** to a waiting Casual game; after the canonical program upgrade, active Voyage game `808343884` received an authenticated callback that queued **Calm for 5 rounds**, saw that forecast activate at the next round boundary, and logged automatic settlement at the oracle-priced **6 gold/port** rate. This proves the deployed callback, queueing and round-rate path. Separately, the `pir8-match-session` program below proves private execution of the sealed-order protocol inside the TEE Private Ephemeral Rollup. Neither yet proves a positive claimed-route payout or the source of the scripted Blackwater storm.
 
-Last reviewed: 2026-12-21
+Last reviewed: 2026-12-22
 
 ## On-chain evidence as of 2026-12-21
 
@@ -111,7 +111,47 @@ Sources: MagicBlock status API (`vrf_oracle` Operational on all devnet regions, 
 - **Compute budget:** the isolated spike's debug probe simulated at 849 CU. That is not a budget for the canonical game. The real post-upgrade active-Voyage callback consumed **316,002 CU** inside PIR8 and **349,442 of 399,851 CU** for the complete VRF instruction. It fits current devnet, but the margin is not a latency or future-upgrade guarantee. The successful priority request does not establish why standard requests were not delivered.
 - **Isolated spike:** MagicSVM demonstrated a local callback for the spike, not a live oracle result for PIR8. The reason the devnet request did not settle remains unknown.
 
-## Competitive privacy architecture (proposed, not deployed)
+## Private Ephemeral Rollup: sealed-order match sessions (deployed, proven)
+
+**Status as of 2026-12-22: the `pir8-match-session` program is deployed on devnet and the sealed-order
+protocol is proven end-to-end.** Program id
+[`DWF1KGBoW2ZzuZiKFu9oT9H3KMMygowRp3FkXym5mEwU`](https://explorer.solana.com/address/DWF1KGBoW2ZzuZiKFu9oT9H3KMMygowRp3FkXym5mEwU?cluster=devnet).
+The protocol — adapted from MagicBlock's rock-paper-scissor example — runs the simultaneous hidden-order
+commitment at the heart of Captain's Gambit inside the devnet TEE Private Ephemeral Rollup:
+
+1. [Create + delegate transaction](https://explorer.solana.com/tx/3r4Kczu89JrZe1ETmKKGsy7FJ5wFzGPKao5iHY9Z9JKf6BbaMbGBDoB8cknGax15bXA2jemXEwfeu8a9gPdZSnBB?cluster=devnet) —
+   the session PDA plus one `SealedOrders` PDA per side are created and delegated to the devnet TEE
+   validator `MTEWGuqxUpYZGFJQcp8tLN7x5v9BSeoFHYWQQ3n3xzo` in a single base-layer transaction. On base
+   layer all three accounts become owned by the delegation program `DELeGGvXpWV2fqJUhqcF5ZSYMS4JTLjteaAMARRSaeSh`.
+2. Ephemeral permissions are initialized inside the rollup: the session readable by both participants,
+   each order PDA private to its owner alone. Privacy is enforced by the TEE validator's access control —
+   reads require an auth token whose pubkey is a permission member. It is not commit-reveal hashing and
+   not client-side convention.
+3. **The privacy proof**: across five rounds, a third observer keypair's authenticated reads of both
+   sealed order PDAs returned nothing while the owner's reads succeeded. After both sides sealed a round,
+   `reveal_round` copied both order blobs into the session transcript and flipped all three permissions
+   public in one atomic instruction — neither side can see the other's orders before committing their own,
+   and neither can backrun the reveal.
+4. [Finalize transaction](https://explorer.solana.com/tx/f99u6efAHFjjE7TKxJDRGFQJk5hvMe9LqecfDi6vBkLuAQxtuyWeKXtPbRgn3nAujPQwMfSxJ9PwSy7e4f11kJa?cluster=devnet) —
+   after round five the session and both order PDAs committed and undelegated back to base layer. The
+   [session account](https://explorer.solana.com/address/ZHNLKFJ37PvhkX2K1jMLSpJut3ATkBoYSYaAnXYAHE2?cluster=devnet)
+   is the match receipt: all five rounds of both sides' orders, immutably inspectable.
+
+Reproduce end-to-end — exits non-zero if any privacy or transcript check fails:
+
+```sh
+pnpm tsx scripts/match-session/prove.ts
+```
+
+**Honest boundary.** What the rollup protocol guarantees: orders are binding once sealed, hidden until
+both sides commit, revealed simultaneously, and the transcript is immutable once committed to base layer.
+What it does not yet do: resolve gameplay. Round resolution (movement, broadsides, interception,
+weather-priced settlement) is deterministic given the seeded map and both order sets and currently
+executes client-side; the practice-mode client is not yet wired to seal its orders through this program.
+That wiring — plus the reef-signer service — is the next milestone and lives on
+`feat/ephemeral-match-sessions`.
+
+## Competitive privacy architecture (the remainder, still proposed)
 
 Start with base-layer VRF. Test the delegated path separately. Require a successful request, scoped callback for the matching attempt and a receipt showing the expected economic effect. Local tests do not demonstrate hosted fulfillment.
 
